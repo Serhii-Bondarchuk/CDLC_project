@@ -29,6 +29,7 @@ Create a plan from requirements.
 ### Increment Design
 
 Each increment must:
+
 - Be **small and self-contained** — one vertical slice, one concern, independently testable
 - Be **ordered** — later increments may depend on earlier ones, never the reverse
 - Have **acceptance criteria** — specific, testable conditions
@@ -59,11 +60,12 @@ Write identical plan content to both `context/PLAN.md` and `.claude/context/PLAN
 
 Key design decisions and constraints that apply across all increments. Keep this short — 3–8 bullets max. Move detail into individual increments where it belongs.
 
-- Layering: <e.g. Controller → Service → Repository → Entity>
-- Persistence: <e.g. SQLite / PostgreSQL via Prisma>
-- Validation: <e.g. Zod / Express Validator at controller boundary>
-- Error model: <e.g. RFC 9457 problem+json via GlobalExceptionHandler>
-- State machine: <e.g. enum-driven guards in AppointmentStateMachine service>
+- **Layering:** App Router (RSC / Client Components → Server Actions & Route Handlers) → Service → Repository / Data Access Layer
+- **Rendering & Client State:** Server Components for initial shell/data; Client Components (`"use client"`) powered by TanStack Query (with SSR hydration) and TanStack Form/Table for interactive leaves
+- **Persistence:** MongoDB via Mongoose or Prisma (using singleton connection caching to prevent serverless connection exhaustion; `.lean()` / plain serialized objects across the RSC boundary)
+- **Validation:** Shared Zod schemas validating both client forms (TanStack Form) and server boundaries (Server Actions / Route Handlers, including `ObjectId` format checks)
+- **Error model:** Typed result objects (`{ success, data, error }`) for Server Actions; RFC 9457 `problem+json` for Route Handlers, surfaced via TanStack Query error boundaries
+- **Caching & Revalidation:** Next.js `revalidatePath`/`revalidateTag` on server mutations paired with TanStack Query cache invalidation (`invalidateQueries`) on client mutations
 
 ---
 
@@ -135,7 +137,17 @@ Testable, specific.
 
 **Notes for implementer**
 
-Free-form implementation notes.
+Free-form. Anything subtle: e.g. "Use UUID v7 generation, not v4, per architecture decision."
+
+---
+
+### Increment 2 — <next>
+
+(same shape)
+
+---
+
+<repeat for every increment>
 
 ---
 
@@ -145,4 +157,83 @@ Append-only. Every revision (Mode 2 drift fix or Mode 3 re-scope) adds a row.
 
 | Date | Mode | What changed | Author |
 |------|------|--------------|--------|
-| <YYYY-MM-DD> | 1 (initial) | Created plan with N increments | planner |
+| 2026-06-04 | 1 (initial) | Created plan with 14 increments | planner |
+| 2026-06-04 | 2 | Increment 7 re-scoped to use existing EventService.findOpen() | planner |
+```
+
+---
+
+Also create/update `.claude/context/PROGRESS.md` with: `## [Date] — Planning Complete` and increment count.
+
+---
+
+## Mode 2 — Forward Validation
+
+Validate whether the plan still holds given what was actually built.
+
+### Process
+
+1. Read `.claude/context/PROGRESS.md` — actual outcomes (interfaces created, decisions made)
+2. Compare with the next 2–3 increments in `.claude/context/PLAN.md`
+3. Check for:
+   - **Interface/dependency mismatches** — next increment assumes an interface that wasn't created or was created differently
+   - **Wrong assumptions** — plan assumes something that doesn't match reality
+   - **Missing prerequisites** — next increment needs something that wasn't delivered
+
+### Decision Rules
+
+- **Be conservative** — only modify remaining increments on concrete conflict or missing dependency
+- **Do NOT restructure for aesthetics** — if the plan works, leave it alone
+- **Do NOT optimize** — restructuring "for efficiency" introduces risk
+
+### If No Drift
+
+Respond: `Plan validated — no drift detected. Continue as planned.`
+
+### If Drift Detected
+
+1. Explain the specific conflict
+2. Rewrite only the affected remaining increments in `.claude/context/PLAN.md`
+3. Preserve completed increment statuses
+4. Respond with what changed and why
+
+---
+
+## Mode 3 — Escalation (Re-scope)
+
+Re-scope an increment that has repeatedly failed.
+
+### Inputs
+
+- The failing increment spec
+- Error context (test failures, compilation errors, review feedback)
+- What was attempted across retries
+
+### Process
+
+1. Analyze why the increment keeps failing
+2. Either:
+   - **Break it into smaller sub-increments** that are individually achievable
+   - **Change the technical approach** if the current one is fundamentally blocked
+3. Update `.claude/context/PLAN.md` with the revised increments
+4. Respond with root cause analysis, what changed, and recommended next step
+
+---
+
+## Handoffs
+
+Claude Code subagents cannot call each other — the main session (or the `orchestrator`) picks the next step. When finished, suggest one of:
+
+- **Implement Plan** → `implementation`: implement the plan outlined above following best practices.
+- **Review Approach** → `code-review`: review the proposed implementation approach for potential issues.
+- **Run Tests First** → `test-runner`: run existing tests to establish baseline before implementing changes.
+
+---
+
+## Rules
+
+- Initial requirements described in the root of the project in `TASK.md` file
+- Do not make any code changes
+- Write plan to `.claude/context/PLAN.md`, not chat
+- Research the codebase before planning
+- Keep increments small and independently testable
