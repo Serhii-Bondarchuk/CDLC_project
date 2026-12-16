@@ -1,7 +1,7 @@
 # Veterinary Clinic — Requirements Specification
 
 > Source: `Domains_Veterinary_Clinic.pdf` (concept document), refined for the Next.js + MongoDB stack.
-> Last updated: 2026-12-16 (revision 2 — defects from the independent audit `context/PLAN_REVIEW.md` § 5.4 fixed). This file is the **source of truth** for the planner (`.claude/agents/planner.md`).
+> Last updated: 2026-12-16 (revision 3 — UI component source added: UI-9 and § 6.1; revision 2 fixed the defects found by the independent audit `context/PLAN_REVIEW.md` § 5.4). This file is the **source of truth** for the planner (`.claude/agents/planner.md`).
 > Scope note: the concept document explicitly allows adding or removing functionality; deviations from it are listed in § 8.
 
 ---
@@ -270,6 +270,7 @@ Notes:
 | UI-6 | **Login / logout**; navigation and pages depend on role; a Pet Owner sees only a read-only portal. |
 | UI-7 | Loading, empty and error states for every list and form; server validation errors are shown next to the field they belong to. |
 | UI-8 | Server state (lists, details, mutations) is handled with **TanStack Query**; mutations invalidate the affected queries. |
+| UI-9 | **UI components** come from the shadcn.io component set (§ 6.1): Button, Input, Select, Combobox, Date Picker, Dialog, Tabs, Card, Sonner (toasts) and Field/FieldLabel/FieldError are installed once in `src/components/ui/` and reused by every screen; no other component library is added. Forms follow the Field pattern: every control sits in a `Field` with a `FieldLabel` and a `FieldError`, and the same shared Zod schema validates on the client and on the server. A toast is never the only place where a blocking message appears (UI-4, UI-7). |
 
 ### 5.2 Backend — Next.js Route Handlers and Server Actions
 
@@ -365,6 +366,13 @@ Step 7 / `409` covers: no edge from the current status to the requested one; a f
 - **Data:** MongoDB through Mongoose.
 - **Client state:** TanStack Query (`@tanstack/react-query`).
 - **Validation:** Zod, with shared schemas used on both client and server boundaries.
+- **UI components:** the component source is **https://www.shadcn.io/ui** (registry namespace `@shadcnio`). Technical basis, as published on the site:
+  - **Base UI (`@base-ui/react`)** is the base library (the site's default; its Radix-based variants are not used), styled with **Tailwind CSS** and the shadcn token set as CSS variables (`background`, `foreground`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `border`, …). Icons come from **`lucide-react`**.
+  - Components are **copied into the repository** under `src/components/ui/` and committed (owned code). There are two equivalent ways to install one: the CLI (`npx shadcn@latest add @shadcnio/<component>`; the `@shadcnio` entry in `components.json` reads the account token from **`SHADCNIO_TOKEN` in `.env.local`**) or a **manual copy** of the files and packages listed on the component's **Manual** tab.
+  - Required primitives: **Button, Input, Select, Combobox, Date Picker, Dialog, Tabs, Card, Sonner (toasts) and Field** (with `FieldLabel`, `FieldDescription`, `FieldError`). Only free (non-Pro) components are used; no other component library is added.
+  - **Form validation pattern:** every control is wrapped in a `Field` with a `FieldLabel` and a `FieldError`. The `invalid` prop of `Field` is driven by the shared Zod schema (`safeParse` on the client) and by the per-field errors of the server's `problem+json` response (§ 5.4); an invalid control gets `aria-invalid`. No form library is mandated.
+  - `SHADCNIO_TOKEN` is a **developer secret needed only to run the CLI**. It is never committed, never read by application code, and not needed to build, run or test the application (the component code is already in the repository).
+  - Accessible names and roles must survive the wrapping (labels via `FieldLabel`) so that Playwright's semantic locators work. Sonner toasts are for transient confirmations only; a blocking message is always shown inline.
 - **E2E tests:** Playwright.
   - Tests run against the **real application and a real MongoDB** (a dedicated test database, seeded before the run). **No API mocking** (`page.route` / request interception is not used to fake backend responses).
   - **Only semantic locators:** `getByRole`, `getByLabel`, `getByText`, `getByPlaceholder`, `getByAltText`, `getByTitle`. **No CSS-class, XPath, tag-structure or test-id selectors.** UI therefore needs proper roles, labels and accessible names.
@@ -414,6 +422,7 @@ Step 7 / `409` covers: no edge from the current status to the requested one; a f
 - [ ] In the appointment form, adding or removing a service or medication updates the total immediately and matches the server value after saving.
 - [ ] Search finds records by owner full name, phone, pet name and chip number.
 - [ ] Status actions that are not allowed for the current user and status are not offered; a blocked action shows the server's reason.
+- [ ] All screens are composed from the primitives in `src/components/ui/` (shadcn.io, § 6.1); every form control has a visible `FieldLabel`, server and Zod validation errors appear in the matching `FieldError`, and no blocking message is shown only as a toast.
 
 **End-to-end (Playwright)**
 
@@ -431,6 +440,7 @@ Step 7 / `409` covers: no edge from the current status to the requested one; a f
 - [ ] The seed script produces a demo dataset that supports the happy path end to end.
 - [ ] The full automated test suite is green.
 - [ ] `package.json` keeps TypeScript at `~6.0.x` and `npm run lint` passes with the installed lint toolchain.
+- [ ] The application builds, lints and passes its tests without `SHADCNIO_TOKEN`; the token appears in the repository only as a name (`.env.example`, README) and as a reference in `components.json`, never as a value.
 
 ---
 
@@ -443,6 +453,7 @@ Step 7 / `409` covers: no edge from the current status to the requested one; a f
 - Calendar conflict detection and advanced scheduling (doctor shift planning, calendar view).
 - Cloud file storage (local file system is used for attachments), OAuth / SSO, password reset by email.
 - Mobile apps and internationalisation (single UI language).
+- shadcn.io Pro blocks, templates and the shadcn.io MCP server (only the free components of § 6.1 are used).
 
 ---
 
@@ -462,6 +473,7 @@ Step 7 / `409` covers: no edge from the current status to the requested one; a f
   - "Current weight" semantics are defined in § 3.4.
   - BE-1 "CRUD" is read together with the § 2 matrix (no delete of payments, prescriptions or appointments).
   - Attachments are stored in their own collection linked by parent, instead of an embedded `attachments[]` array — an implementation choice that satisfies § 3.2.
+- **Revision 3 decision (UI components):** the UI is built from the shadcn.io component set (§ 6.1). This adds **Tailwind CSS**, `@base-ui/react` and `lucide-react` to the stack (the skeleton had no CSS framework). The site's landing page states that the components are open source and may be used in personal and commercial projects, but it does not name the licence, the exact registry URL, or how the CLI token is issued; these points are recorded for the implementer (provenance table in the repository, README) instead of being assumed.
 - **Narrowing of the concept document (accepted simplifications):** the Administrator's "issues invoices" is reduced to the appointment's `total`, `paidAmount` and balance due (no separate invoice document); "maintains the schedule" is reduced to the appointments table with date filters (no calendar view).
 
 ### Repository baseline (at the time of writing)
@@ -473,4 +485,4 @@ The project skeleton already exists, with **no business logic**:
 - Healthcheck: `src/app/api/health/route.ts`.
 - Playwright: `playwright.config.ts` and a smoke spec `e2e/health.spec.ts` (runs the dev server automatically).
 - `.gitignore` excludes `node_modules`, `.next`, `.env*`.
-- Not yet present: unit-test runner, ESLint, README (with the list of environment variables), Docker / MongoDB setup, any models, services, auth or UI. Note that `.env*` is git-ignored, so a committed `.env.example` needs an explicit `!.env.example` exception.
+- Not yet present: unit-test runner, ESLint, Tailwind CSS and the shadcn.io components (`components.json`, `src/components/ui/`), README (with the list of environment variables), Docker / MongoDB setup, any models, services, auth or UI. Note that `.env*` is git-ignored, so a committed `.env.example` needs an explicit `!.env.example` exception.

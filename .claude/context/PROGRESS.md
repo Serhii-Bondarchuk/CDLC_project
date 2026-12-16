@@ -27,3 +27,15 @@ Plan created with 33 increments (see `.claude/context/PLAN.md`, mirrored in `con
 - Verified on disk: `context/PLAN.md` and `.claude/context/PLAN.md` are byte-identical; headings 1–43 consecutive; every `Depends on` refers only to lower numbers; all 40 `TASK.md` § 6.2 checkboxes are mapped in the plan appendix.
 - Assumptions to confirm: 413/415 are evaluated after § 5.4 steps 1–5 and before step 7; Mongoose 9 pipeline-style `findOneAndUpdate` (spike in Increment 11); chip uniqueness index uses a mirrored `isDeleted` boolean (spike in Increment 4); an owner or employee created in the UI cannot log in (accounts come from the seed).
 - Next: implementation starting at Increment 1 (or one more independent review pass of the revised plan).
+
+## 2026-12-16 — Review Verification and Approval
+
+- `context/PLAN_REVIEW.md` § 6 (Post-Revision Verification) added and mirrored: all four High findings (F-01…F-04) and the `TASK.md` defects closed; F-13, F-20, F-28 consciously moved to the backlog; verdict **APPROVED FOR IMPLEMENTATION, 4.8 / 5.0** (conditional on the spikes in Increments 4 and 11).
+- `npm run build` passes (exit 0), `typescript@6.0.3`; temporary Playwright artifacts removed.
+
+## 2026-12-16 — Amendment: shadcn.io UI component source
+
+- `TASK.md` revision 3: UI-9 and § 6.1 fix https://www.shadcn.io/ui as the source of UI components (Base UI `@base-ui/react`, Tailwind CSS token variables, `lucide-react`; Field/FieldLabel/FieldError + shared Zod pattern; `SHADCNIO_TOKEN` is a developer-only CLI secret, Manual tab as fallback); new acceptance checkboxes (Frontend and Project-level), Out of Scope (Pro blocks, MCP server), § 8 note.
+- `PLAN.md` (both copies, identical): **Increment 28** rewritten as "UI foundation: providers, API client, Tailwind and shadcn.io primitives" — installs Button, Input, Select, Combobox, Date Picker, Dialog, Tabs, Card, Sonner, Field into `src/components/ui/` (CLI or Manual), provenance table, `react-dom/server` label/ARIA tests, size S → M, depends on 1, 2, 3; `SHADCNIO_TOKEN` placeholder in Increment 2; usage notes in Increments 29–36; README section in Increment 43; new risks, success criterion, Architecture Notes sentence (still 8 bullets), appendix rows. Still 43 increments, none renumbered, all `pending`; sizes now 32 × M, 11 × S (`PLAN_REVIEW.md` § 6 quotes the earlier 31 × M, 12 × S).
+- Facts taken from the site: Base UI default, CSS-variable tokens, `lucide-react`, CLI example `npx shadcn@latest add @shadcnio/button`, token read from `SHADCNIO_TOKEN` in `.env.local`, Manual tab per component, free components need an account. **Not stated on the site and left to the implementer:** registry URL, how the token is issued, Tailwind version, the `cn` helper, the licence name (recorded in the provenance table; re-check before distributing).
+- Not changed: application code, `package.json` (Tailwind, Base UI etc. are installed by Increment 28).
