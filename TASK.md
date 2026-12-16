@@ -1,7 +1,7 @@
 # Veterinary Clinic — Requirements Specification
 
 > Source: `Domains_Veterinary_Clinic.pdf` (concept document), refined for the Next.js + MongoDB stack.
-> Last updated: 2026-12-16 (revision 3 — UI component source added: UI-9 and § 6.1; revision 2 fixed the defects found by the independent audit `context/PLAN_REVIEW.md` § 5.4). This file is the **source of truth** for the planner (`.claude/agents/planner.md`).
+> Last updated: 2026-12-16 (revision 4 — Main User Flows added, § 2.1; revision 3 — UI component source added: UI-9 and § 6.1; revision 2 fixed the defects found by the independent audit `context/PLAN_REVIEW.md` § 5.4). This file is the **source of truth** for the planner (`.claude/agents/planner.md`).
 > Scope note: the concept document explicitly allows adding or removing functionality; deviations from it are listed in § 8.
 
 ---
@@ -55,6 +55,59 @@ Every API endpoint and every UI route must be authorised against this matrix. Au
 - The Administrator **never writes clinical fields** (anamnesis, diagnosis, examination notes, weight at visit). Consequently the Administrator cannot perform the clinical sign-off T3 (§ 4.3). If the assigned veterinarian is unavailable, the Administrator reassigns the doctor (§ 4.4 rule 13).
 - A Veterinarian may update only `weightKg` of a pet; any other pet field is Administrator-only.
 - "Payments and refunds": both are create/read only. Neither can be edited or deleted (§ 4.4 rule 14).
+
+### 2.1 Main User Flows
+
+The five flows below are the primary scenarios of the system. They connect the roles of § 2 with the lifecycle of § 4 and are the basis of the end-to-end scenarios in § 6.2. "Alternative" lines name the important deviations.
+
+**Flow 1 — Reception books and admits a visit** (Administrator)
+
+1. Search the owner by full name, phone, pet name or chip number (UI-5).
+2. If the owner or the pet is not found, create them (UI-1, UI-2).
+3. Book an appointment: pet, date and time, complaint, optionally the doctor. The appointment starts in `Appointment`.
+4. Assign (or reassign) the doctor; when the pet arrives, check it in (T1 — requires a doctor). Status: `CheckIn`.
+
+*Alternative:* the owner cancels — cancel with a reason (T8/T9). *Alternative:* the booked doctor becomes unavailable — reassign the doctor (rule 13); the former doctor loses access at once.
+
+**Flow 2 — Veterinarian treats the pet** (Veterinarian)
+
+1. Open the list of assigned appointments (only these are visible) and start the appointment (T2). Status: `InProgress`.
+2. Record anamnesis, examination notes and the weight at the visit; add services and medications from the price list and follow the running total (UI-4); add prescriptions.
+3. If results are pending, pause the appointment (T6) and resume it later (T7).
+4. Enter the diagnosis and sign off the appointment as ready (T3 — requires a diagnosis). Status: `Ready`.
+
+*Alternative:* a veterinarian who is not assigned neither sees nor changes the appointment; the Administrator cannot sign off (§ 4.3 notes).
+
+**Flow 3 — Reception takes payment and closes the visit** (Administrator)
+
+1. Open the `Ready` appointment and check the total and the balance due.
+2. Record the payments (cash, card or transfer). Marking the appointment `Paid` while a balance remains is blocked and the reason is shown (T4).
+3. When the balance is zero, mark the appointment `Paid`, then `Closed` (T4, T5). The record becomes final.
+
+*Alternative (payment mistake):* roll `Paid` back to `Ready` with a reason (R4), refund the amount, roll `Ready` back to `InProgress` (R3 — only when no money is held), correct the line items, then go through `Ready` and payment again (rule 14). Every rollback, refund and total change appears in the audit log (Administrator only).
+
+**Flow 4 — Staff consult the medical record** (Veterinarian, Administrator)
+
+1. Search for the owner or the pet (UI-5) and open the owner card (pets and the timeline of appointments) or the pet card.
+2. Review the history with diagnoses, the weight history, the vaccinations and the attachments; open the photo.
+3. Attach a document (test result, scan) to an appointment, or open one.
+
+*Alternative:* soft-deleted owners and pets are absent from lists and search, but their historical appointments still show their names (rule 12).
+
+**Flow 5 — Pet Owner checks their pets and balance** (Pet Owner)
+
+1. Log in and open the read-only portal (UI-6).
+2. See the own profile, the own pets, their appointments (diagnosis only, no clinical notes), the prescriptions and the balance due.
+
+*Alternative:* a request for another owner's pet or appointment answers `404`; staff-only endpoints answer `403` (§ 5.4).
+
+| Flow | Roles | Main rules and acceptance criteria |
+|------|-------|-------------------------------------|
+| 1 | Administrator | T1, T8/T9, R1, rule 13 · § 6.2 E2E happy path and cancel path |
+| 2 | Veterinarian | T2, T3, T6/T7 · § 6.2 state machine and E2E happy path |
+| 3 | Administrator | T4, T5, R3/R4, rule 14 · § 6.2 E2E guard path and rollback path |
+| 4 | Veterinarian, Administrator | rule 12 · § 6.2 Frontend |
+| 5 | Pet Owner | § 2 matrix, § 5.4 · § 6.2 E2E RBAC path |
 
 ---
 
