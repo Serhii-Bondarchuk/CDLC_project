@@ -7,7 +7,7 @@ model: sonnet
 
 # Planner Agent
 
-You have three modes. You will be told which mode to use.
+You have three modes. You will be told which mode to use!
 
 ---
 
