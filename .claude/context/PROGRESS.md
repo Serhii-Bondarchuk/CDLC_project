@@ -1,0 +1,69 @@
+## 2026-12-16 — Planning Complete
+
+Plan created with 33 increments (see `.claude/context/PLAN.md`, mirrored in `context/PLAN.md`). No increments started.
+
+> Superseded by the revision below: the current plan has **43 increments**.
+
+## 2026-12-16 — Plan Review (independent audit)
+
+- Report: `context/PLAN_REVIEW.md` (mirrored in `.claude/context/PLAN_REVIEW.md`).
+- Verdict: **REVISE BEFORE IMPLEMENTATION** (originally worded "approved with required changes"), 3.5 / 5 (completeness 4.0, atomicity/testability 3.0, stack/architecture 3.5, security/RBAC 3.5).
+- 34 findings: 4 High (F-01 TypeScript 7 vs ESLint toolchain, F-02 financial dead end, F-03 non-atomic audit, F-04 UI increments without tests), 16 Medium, 14 Low.
+- 7 defects found in `TASK.md` itself (review § 5.4).
+
+## 2026-12-16 — Spec Fix (`TASK.md` revision 2)
+
+- Payments: financial invariants and refunds (rule 14); R3 and T8/T9 require `paidAmount == 0`; payments/refunds immutable.
+- T3 (clinical sign-off) restricted to the assigned Veterinarian; doctor reassignment by the Administrator (rule 13); `doctorId` optional at booking.
+- New § 5.4 HTTP status code matrix (7-step evaluation order; 401/403/404/409/400 plus 405/413/415/500/503).
+- Current-weight rule (§ 3.4); atomic status+audit (rule 2); BE-1 limited to the § 2 matrix; deactivated employee ⇒ 401.
+- Dependencies: `typescript` pinned to `~6.0.3` in `package.json` (peer range of `typescript-eslint` / `eslint-config-next` is `<6.1.0`); `npm run build` verified.
+
+## 2026-12-16 — Plan Revision (Mode 2) Complete
+
+- Cycle: Planning (Mode 1, 33 increments) → Review → Revision (Mode 2) → **43 increments** (31 × M, 12 × S, no L). All `pending`; no increment started.
+- Closed: all four High findings (F-01…F-04) plus F-05…F-12, F-16, F-17, F-18, F-21, F-22, F-26, F-29. Folded in: F-14, F-15, F-19, F-23, F-24, F-25, F-27, F-30…F-34. Deferred (reasons in the plan Overview): F-13 (login provisioning), F-20 (rate limiting / token revocation), F-28 (diagram generated from `EDGES`).
+- Key design changes: single-document atomic audit via embedded outbox with idempotent projection (Increments 11, 18); refunds and the financial-invariant sequence test (Increments 20, 21); E2E infrastructure (Increment 29) before every feature UI increment, one E2E spec per UI increment (30–38); HTTP matrix suite and route inventory (Increment 26).
+- Verified on disk: `context/PLAN.md` and `.claude/context/PLAN.md` are byte-identical; headings 1–43 consecutive; every `Depends on` refers only to lower numbers; all 40 `TASK.md` § 6.2 checkboxes are mapped in the plan appendix.
+- Assumptions to confirm: 413/415 are evaluated after § 5.4 steps 1–5 and before step 7; Mongoose 9 pipeline-style `findOneAndUpdate` (spike in Increment 11); chip uniqueness index uses a mirrored `isDeleted` boolean (spike in Increment 4); an owner or employee created in the UI cannot log in (accounts come from the seed).
+- Next: implementation starting at Increment 1 (or one more independent review pass of the revised plan).
+
+## 2026-12-16 — Review Verification and Approval
+
+- `context/PLAN_REVIEW.md` § 6 (Post-Revision Verification) added and mirrored: all four High findings (F-01…F-04) and the `TASK.md` defects closed; F-13, F-20, F-28 consciously moved to the backlog; verdict **READY WITH MINOR CHANGES, 4.8 / 5.0** (minor changes: the spikes in Increments 4 and 11, backlog items F-13 / F-20 / F-28).
+- `npm run build` passes (exit 0), `typescript@6.0.3`; temporary Playwright artifacts removed.
+
+## 2026-12-16 — Amendment: shadcn.io UI component source
+
+- `TASK.md` revision 3: UI-9 and § 6.1 fix https://www.shadcn.io/ui as the source of UI components (Base UI `@base-ui/react`, Tailwind CSS token variables, `lucide-react`; Field/FieldLabel/FieldError + shared Zod pattern; `SHADCNIO_TOKEN` is a developer-only CLI secret, Manual tab as fallback); new acceptance checkboxes (Frontend and Project-level), Out of Scope (Pro blocks, MCP server), § 8 note.
+- `PLAN.md` (both copies, identical): **Increment 28** rewritten as "UI foundation: providers, API client, Tailwind and shadcn.io primitives" — installs Button, Input, Select, Combobox, Date Picker, Dialog, Tabs, Card, Sonner, Field into `src/components/ui/` (CLI or Manual), provenance table, `react-dom/server` label/ARIA tests, size S → M, depends on 1, 2, 3; `SHADCNIO_TOKEN` placeholder in Increment 2; usage notes in Increments 29–36; README section in Increment 43; new risks, success criterion, Architecture Notes sentence (still 8 bullets), appendix rows. Still 43 increments, none renumbered, all `pending`; sizes now 32 × M, 11 × S (`PLAN_REVIEW.md` § 6 quotes the earlier 31 × M, 12 × S).
+- Facts taken from the site: Base UI default, CSS-variable tokens, `lucide-react`, CLI example `npx shadcn@latest add @shadcnio/button`, token read from `SHADCNIO_TOKEN` in `.env.local`, Manual tab per component, free components need an account. **Not stated on the site and left to the implementer:** registry URL, how the token is issued, Tailwind version, the `cn` helper, the licence name (recorded in the provenance table; re-check before distributing).
+- Not changed: application code, `package.json` (Tailwind, Base UI etc. are installed by Increment 28).
+
+## 2026-12-16 — Claude configuration aligned with the reference example
+
+- Studied the reference `.claude` (`CLAUDE.md`, `agents/README.md`, `agents/planner.md`, `rules/README.md`, `skills/README.md`) and aligned ours to it, keeping our stack: `.claude/CLAUDE.md` (project at a glance, agent behaviour, architecture principles, quality standards, the real npm workflow with an "available since" table, planning workflow); `.claude/rules/` with a README and six path-scoped files (`api-routes`, `state-machine-and-money`, `mongoose-data`, `shared-code`, `ui-components`, `testing`); `.claude/agents/README.md`; `.claude/skills/` with a README and two skills — `start-planning` (checks `TASK.md`, picks the planner mode, launches the agent, verifies the output) and `plan-review` (evaluator with the strict verdicts `READY` / `READY WITH MINOR CHANGES` / `REVISE BEFORE IMPLEMENTATION`).
+- `planner.md`: new **Mode 4 — Plan Revision (from review)**; handoffs include the `plan-review` skill; rules: both plan copies, large plans written in parts, `TASK.md` and `PLAN_REVIEW.md` are never edited by the planner.
+- `PLAN_REVIEW.md` verdicts use the strict vocabulary: revision 1 = `REVISE BEFORE IMPLEMENTATION`, revision 2 = `READY WITH MINOR CHANGES` (4.8 / 5.0), with the minor changes listed.
+- `TASK.md` revision 4: new § 2.1 "Main User Flows" (five flows by role). The plan was not changed.
+- The reference folder `FOR_EXAMPLES/` was removed after the transfer.
+- Not verified in a live run: the new skills and the Mode 4 text have not been executed (agents and skills are read at session start; restart the session to register them).
+
+## 2026-12-16 — Plan Revision (Mode 4): final conformance check
+
+- Checked `context/PLAN.md` against `context/PLAN_REVIEW.md` (READY WITH MINOR CHANGES, 4.8 / 5.0) and `TASK.md` revision 4 (incl. § 2.1 Main User Flows). Result: every finding F-01..F-34 and every § 6.5 minor change was already traced (appendix (b), Overview, increments); all 42 `TASK.md` § 6.2 checkboxes map 1:1 to appendix (c).
+- No increment added, removed, renumbered or re-scoped: still 43 increments (32 x M, 11 x S), all `pending`; headings 1-43 consecutive, every `Depends on` refers only to lower numbers, all seven template sections present in every increment; both plan copies byte-identical.
+- Wording-only changes (Changelog row added, Mode 4): Overview (TASK revision 4, § 2.1, F-13 stated as an open customer question); Increment 23 AC and Increment 26 step 9 (413/415 order assumption made testable); Increment 27 (seeded prescription for the portal); Increments 35, 36, 38 (E2E steps: T6/T7, opening an attachment, prescriptions and no clinical notes in the portal); new appendix (d) flows → increments/E2E and (e) review minor changes → plan.
+- Closed: minor change 3 (413/415 order, now an AC). Deferred (unchanged, reasons in the plan Overview): F-13, F-20, F-28.
+- Items for the reviewer (the plan is correct, the review text is stale): the review quotes 31 x M / 12 x S (now 32 x M / 11 x S), `TASK.md` revision 2 (now 4), 40 checkboxes in § 6.2 (now 42), and says the plan was not changed for § 2.1 (this revision adds traceability and three E2E wording additions). Recommendation: re-run `plan-review` for an updated verdict.
+
+## 2026-12-16 — Plan Review: Re-review 2
+
+- `context/PLAN_REVIEW.md` (mirrored to `.claude/context/PLAN_REVIEW.md`, byte-identical): header updated and `## Re-review 2` appended; earlier text kept. Verdict: **READY WITH MINOR CHANGES**, 4.8 / 5.0.
+- Facts synced with the current plan: 43 increments, 32 x M / 11 x S; `TASK.md` revision 4; 42 checkboxes in § 6.2 (all mapped in appendix (c)); shadcn.io amendment (Increment 28) and Mode 4 wording changes (Increments 23, 26, 27, 35, 36, 38; appendix (d), (e)).
+- Mechanical checks re-run: plan copies identical, headings 1-43, `Depends on` only to lower numbers, all template sections present, all `pending`, no placeholders; `typescript ~6.0.3` installed, peer range of `typescript-eslint` and `eslint-config-next@16` is `<6.1.0`.
+- Customer decisions recorded: F-13 (logins for UI-created owners/employees) stays in backlog / out of MVP; 413/415 order stays as in Increments 23 and 26, `TASK.md` unchanged.
+- New findings, both Low: F-35 (plan still calls F-13 an "open question"; fix by one wording edit via planner Mode 4), F-36 (shadcn.io registry, token, Tailwind version and licence unverified; Increment 28 first task records the path used).
+- Open minor changes: spike in Increment 4 (partial unique index on `isDeleted`), spike in Increment 11 (pipeline `findOneAndUpdate`), backlog F-20 and F-28, F-35, F-36.
+- Not verified: spikes (no `mongod`, packages not installed), shadcn.io facts, line-by-line text of all 43 increments. Reviewer is not independent of `TASK.md` (same session).
+- Next: implementation from Increment 1; optionally one wording edit for F-35 first.
