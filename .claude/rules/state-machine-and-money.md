@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/server/state-machine/**/*.ts"
+  - "src/server/audit/**/*.ts"
   - "src/server/services/payment*.ts"
   - "src/server/services/line-item*.ts"
   - "src/server/services/appointment*.ts"

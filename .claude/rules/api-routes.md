@@ -4,6 +4,7 @@ paths:
   - "src/server/services/**/*.ts"
   - "src/server/http/**/*.ts"
   - "src/server/auth/**/*.ts"
+  - "src/server/storage/**/*.ts"
 ---
 
 # API routes, services and authorisation

@@ -23,7 +23,7 @@ Repository-wide instructions for every Claude session in this repo. Path-specifi
 - **Validate before suggesting.** Check for nulls, unhandled edge cases, missing error paths, and concurrent-access issues before presenting a solution.
 - **Tests accompany changes.** Every behavioural change to production code should be paired with a corresponding test change — new, updated, or explicitly justified as not needed.
 - **`TASK.md` is the source of truth.** Never change a requirement silently: if the spec and the plan or the code disagree, surface the conflict and let the user decide.
-- **Work one increment at a time.** Take the next `pending` increment of `PLAN.md` whose dependencies are `completed`; do not start work that belongs to another increment. Update `.claude/context/PROGRESS.md` with what was actually built.
+- **Work one increment at a time.** Take the next `pending` increment of `PLAN.md` whose dependencies are `completed`; do not start work that belongs to another increment. Update `.claude/context/PROGRESS.md` with what was actually built. Run an increment with `/implement-increment N` (the `implementation` agent); it is the only role that changes an increment's `Status` line.
 - **Read the docs of this Next.js before using it.** Next.js 16 differs from older versions (async `params`, `proxy.ts`, `instrumentation.ts`). Read the relevant guide in `node_modules/next/dist/docs/` first. Leave the generated block in `AGENTS.md` untouched.
 - **Secrets stay out of the repo.** `.env*` is git-ignored (only `.env.example` is tracked, with names and no values). `SHADCNIO_TOKEN` is a developer-only secret for the shadcn CLI (TASK § 6.1).
 
@@ -68,9 +68,12 @@ npm run db:mem
 # Demo data (refuses databases not ending in _dev, _test or _e2e)
 npm run seed
 
-# Coverage (merged unit + integration, threshold 80% on src/server and src/shared)
+# Coverage (merged unit + integration, threshold 80% on src/server and src/shared;
+# the threshold is enforced from Increment 43, until then the report only has to run)
 npm run test:coverage
 ```
+
+`test:integration` and `test:e2e` need a reachable MongoDB (`db:up` with Docker or `db:mem`) at the URIs of `.env.example`: `vetclinic_test` for integration tests, `vetclinic_e2e` for E2E. Do not run them against any other database.
 
 | Command | Available since |
 |---------|-----------------|
@@ -91,6 +94,7 @@ A command that is not available yet is a plan item, not an error: do not invent 
 | Plan | `/start-planning` (skill; checks `TASK.md`, launches the `planner` agent, Mode 1) | `context/PLAN.md` + `.claude/context/PLAN.md`, `PROGRESS.md` |
 | Review | `/plan-review` (evaluator skill) | `context/PLAN_REVIEW.md` + mirror; verdict `READY`, `READY WITH MINOR CHANGES` or `REVISE BEFORE IMPLEMENTATION` |
 | Revise | `/start-planning` → `planner` Mode 4 when the verdict is not `READY` | updated plan, changelog row, `PROGRESS.md` entry |
-| Implement | one increment at a time | code, tests, `PROGRESS.md` |
+| Implement | `/implement-increment N` (command, user-invoked only; checks that increment `N` is `pending` and its `Depends on` are `completed`, then launches the `implementation` agent) | code, tests, `PROGRESS.md`, `Status: completed` in both plan copies |
+| Validate | `planner` Mode 2 after an increment; Mode 3 after three failed attempts | plan drift fixed or increment re-scoped |
 
-Agents and skills are read when a session starts: after adding or changing one, restart the session before invoking it.
+Agents, skills and commands are read when a session starts: after adding or changing one, restart the session before invoking it.

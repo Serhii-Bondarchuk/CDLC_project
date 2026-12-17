@@ -67,3 +67,11 @@ Plan created with 33 increments (see `.claude/context/PLAN.md`, mirrored in `con
 - Open minor changes: spike in Increment 4 (partial unique index on `isDeleted`), spike in Increment 11 (pipeline `findOneAndUpdate`), backlog F-20 and F-28, F-35, F-36.
 - Not verified: spikes (no `mongod`, packages not installed), shadcn.io facts, line-by-line text of all 43 increments. Reviewer is not independent of `TASK.md` (same session).
 - Next: implementation from Increment 1; optionally one wording edit for F-35 first.
+
+## 2026-12-16 — Agent infrastructure for implementation (Module 2)
+
+- Audited `.claude/CLAUDE.md` and the six `.claude/rules/` files against `package.json` and `context/PLAN.md`: every `src/...` path they cite exists in the plan, the commands and their "Available since" increments match the plan, and no rule contradicts `CLAUDE.md` (it summarises, the rules give the detail).
+- Fixed: rule `paths` gaps (`src/server/audit/**` added to `state-machine-and-money`, `src/server/storage/**` to `api-routes`, `src/server/env.ts` and `src/instrumentation.ts` to `mongoose-data`; `rules/README.md` updated); `CLAUDE.md` now says integration and E2E tests need a running MongoDB (`db:up` or `db:mem`) and that the 80% coverage threshold is enforced from Increment 43; the Implement and Validate rows of the workflow table.
+- New: agent `.claude/agents/implementation.md` (one increment per run; preflight, reads plan, rules, code and PROGRESS; verifies every acceptance criterion; writes PROGRESS; `completed` only after all checks, in both plan copies; stops on a blocker with `blocked`). New command `.claude/commands/implement-increment.md` (`$ARGUMENTS`, `disable-model-invocation: true`; checks `Status: pending` and `Depends on` all `completed`, no other `in_progress`, then launches the agent). `agents/README.md` lists the agent.
+- Decisions to confirm: the agent sets `in_progress` at start and `blocked` on a blocker (the plan's own status values), so a blocked increment must be reset to `pending` by the user before the command accepts it again; the agent does not tick the plan's acceptance checkboxes, the evidence lives in PROGRESS; it never commits; `model: inherit`.
+- Not verified in a live run: the agent and the command have not been executed. Agents and commands are read at session start: restart the session before `/implement-increment 1`.
