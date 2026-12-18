@@ -336,3 +336,10 @@ Plan created with 33 increments (see `.claude/context/PLAN.md`, mirrored in `con
   - Added `ownerId_idx` (not in DB-2) for the Pet Owner scope; `categorySnapshot` on line items is in the model for Increment 16.
   - The date-boundary helper (`from`/`to`) is duplicated from `shared/schemas/audit.ts`; extract one helper when a third use appears.
   - `toAppointmentView(actor, record, names)` takes the resolved names as a third argument (the plan lists two); Increment 19 extends it with `allowedTransitions` and `permissions`.
+
+## 2026-12-19 — Plan Validation (Mode 2) after Increment 12
+
+- Result: drift found and fixed in pending increments 13, 14, 15, 19, 22, 24, 26, 27 (plus Overview and changelog); no status, number, title or `Depends on` changed; Increments 1-12 untouched. Both plan copies identical.
+- `CLINICAL_EDITABLE` (`CheckIn`, `InProgress`, `OnHold`): consistent with TASK § 2, § 2.1, § 4.3 (T3 needs a diagnosis), § 4.4 rules 4 and 13; recorded as an assumption in the plan Overview. Recommendation for the spec owner (TASK.md is not edited by the planner): add the clinical edit window to TASK § 8.
+- Increment 15 re-scoped: soft-deleted pet/owner name resolution is done in Increment 12 (`namesFor`); 15 keeps only the delete guards, the owner -> pets cascade and a regression test.
+- Other drift: Increment 14 lookup index does not exist (add `petId_scheduledAt_idx`); Increment 13 reuses `assertRoleCanAny`, built-in action rules, `CLINICAL_FIELDS` and a shared active-Veterinarian helper (400 on `doctorId`), clinical writes `$inc version`; Increment 19 builds on `toAppointmentView(actor, record, names)` and leaves the Pet Owner view unchanged; Increment 24 reuses/exports `toViews`; Increments 26 and 27 pick up the 400 rows and the extra indexes.
