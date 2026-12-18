@@ -1,17 +1,35 @@
-import type { QueryFilter } from "mongoose";
+import type { QueryFilter, UpdateQuery } from "mongoose";
+import { commitAudited, flushOutbox, newAuditEntry } from "@/server/audit/outbox";
 import type { Actor } from "@/server/auth/actor";
-import { assertRoleCan, scopeFilter } from "@/server/auth/policy";
+import {
+  assertActionAllowed,
+  assertRoleCan,
+  assertRoleCanAny,
+  CLINICAL_FIELDS,
+  scopeFilter,
+} from "@/server/auth/policy";
 import { connectDb } from "@/server/db/connect";
 import { notDeleted } from "@/server/db/soft-delete";
 import { Appointment, type AppointmentAttrs } from "@/server/models/appointment";
 import { Employee } from "@/server/models/employee";
 import { Owner } from "@/server/models/owner";
 import { Pet } from "@/server/models/pet";
-import { NotFoundError, ValidationError } from "@/server/http/errors";
-import { STATUS } from "@/shared/appointment-status";
+import { ConflictError, NotFoundError, ValidationError } from "@/server/http/errors";
+import {
+  CLINICAL_EDITABLE,
+  DOCTOR_REASSIGNABLE,
+  isTerminal,
+  STATUS,
+  TERMINAL,
+  type AppointmentStatus,
+} from "@/shared/appointment-status";
 import { paginated, type Paginated } from "@/shared/pagination";
 import { ROLES } from "@/shared/roles";
-import type { CreateAppointmentInput, ListAppointmentsQuery } from "@/shared/schemas/appointment";
+import type {
+  CreateAppointmentInput,
+  ListAppointmentsQuery,
+  PatchAppointmentInput,
+} from "@/shared/schemas/appointment";
 import {
   toAppointmentView,
   type AppointmentNames,
@@ -125,6 +143,12 @@ export async function list(actor: Actor, query: ListAppointmentsQuery): Promise<
   return paginated(await toViews(actor, docs as unknown as AppointmentRecord[]), total, query);
 }
 
+/** A doctor (at booking or on reassignment) must be an active Veterinarian: 400 on field `doctorId`. */
+async function assertActiveVeterinarian(doctorId: string): Promise<void> {
+  const doctor = await Employee.exists({ _id: doctorId, role: ROLES.VETERINARIAN, active: true });
+  if (!doctor) throw new ValidationError({ doctorId: ["Doctor must be an active Veterinarian"] });
+}
+
 /**
  * Booking (Administrator only). Order: role-level 403 (the caller's body was already parsed after
  * that check), 400 for a pet or doctor that does not qualify (field errors `petId` / `doctorId`),
@@ -138,10 +162,7 @@ export async function create(actor: Actor, input: CreateAppointmentInput): Promi
   const pet = await Pet.findOne({ $and: [{ _id: input.petId }, notDeleted] }, { ownerId: 1 }).lean();
   if (!pet) throw new ValidationError({ petId: ["Pet does not exist"] });
 
-  if (input.doctorId !== undefined) {
-    const doctor = await Employee.exists({ _id: input.doctorId, role: ROLES.VETERINARIAN, active: true });
-    if (!doctor) throw new ValidationError({ doctorId: ["Doctor must be an active Veterinarian"] });
-  }
+  if (input.doctorId !== undefined) await assertActiveVeterinarian(input.doctorId);
   if (!actor.employeeId) throw new Error("An Administrator session always carries an employeeId");
 
   const created = await Appointment.create({
@@ -160,4 +181,163 @@ export async function create(actor: Actor, input: CreateAppointmentInput): Promi
   return view;
 }
 
-export const appointmentService = { create, list, get, getForActor };
+const FROZEN_MESSAGE = "A closed or cancelled appointment cannot be changed";
+const RETRY_MESSAGE = "The appointment was changed by someone else; reload and try again";
+
+/** `null` (blank text) removes the field with `$unset`; the views omit unset fields, `""` is never stored. */
+function setAndUnset(entries: [string, unknown][]): Pick<UpdateQuery<AppointmentAttrs>, "$set" | "$unset"> {
+  const set: Record<string, unknown> = {};
+  const unset: Record<string, 1> = {};
+  for (const [key, value] of entries) {
+    if (value === null) unset[key] = 1;
+    else set[key] = value;
+  }
+  return {
+    ...(Object.keys(set).length > 0 ? { $set: set } : {}),
+    ...(Object.keys(unset).length > 0 ? { $unset: unset } : {}),
+  };
+}
+
+/** The outbox is flushed after the write; a failure never fails an already committed request (the next flush retries it). */
+async function flushAfterWrite(id: string): Promise<void> {
+  try {
+    await flushOutbox(Appointment, id);
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        event: "audit_flush_failed",
+        model: "Appointment",
+        id,
+        name: error instanceof Error ? error.name : typeof error,
+      }),
+    );
+  }
+}
+
+async function viewOf(actor: Actor, doc: AppointmentRecord): Promise<AppointmentView> {
+  const [view] = await toViews(actor, [doc]);
+  return view;
+}
+
+/**
+ * Clinical fields (assigned Veterinarian). One `findOneAndUpdate` on `{ _id, scope, status in
+ * CLINICAL_EDITABLE }` that also bumps `version`, so a concurrent T3 (Increment 18) evaluated on the
+ * old diagnosis loses its compare-and-set (409). No audit entry: TASK § 4.4 rule 9 lists none.
+ */
+async function patchClinical(
+  actor: Actor,
+  id: string,
+  doc: AppointmentRecord,
+  input: PatchAppointmentInput,
+): Promise<AppointmentView> {
+  const status = doc.status as AppointmentStatus;
+  if (isTerminal(status)) throw new ConflictError(FROZEN_MESSAGE);
+  if (!CLINICAL_EDITABLE.includes(status)) {
+    throw new ConflictError(`Clinical fields cannot be edited while the appointment is in status ${status}`);
+  }
+
+  const fields = Object.entries(input).filter(([key, value]) => value !== undefined && CLINICAL_FIELDS.includes(key));
+  const updated = await Appointment.findOneAndUpdate(
+    { $and: [visibleById(actor, id), { status: { $in: [...CLINICAL_EDITABLE] } }] },
+    { ...setAndUnset(fields), $inc: { version: 1 } },
+    { returnDocument: "after", runValidators: true },
+  ).lean();
+  if (!updated) {
+    // Access lost meanwhile (reassigned) is a 404; otherwise the status left the edit window.
+    await getForActor(actor, id);
+    throw new ConflictError(RETRY_MESSAGE);
+  }
+  return viewOf(actor, updated as unknown as AppointmentRecord);
+}
+
+/**
+ * Booking fields (Administrator): `scheduledAt`, `complaint`, `doctorId`. Everything is frozen in a
+ * terminal status (rule 4); `doctorId` only in `DOCTOR_REASSIGNABLE` (rule 13). A change of `doctorId`
+ * (including the first assignment, `from: null`) is audited atomically through `commitAudited` on
+ * `{ _id, version, status }`; a lost compare-and-set is retried once on fresh data, then 409.
+ */
+async function patchBooking(
+  actor: Actor,
+  id: string,
+  first: AppointmentRecord,
+  input: PatchAppointmentInput,
+): Promise<AppointmentView> {
+  const { scheduledAt, complaint, doctorId } = input;
+  const fields: [string, unknown][] = [];
+  if (scheduledAt !== undefined) fields.push(["scheduledAt", scheduledAt]);
+  if (complaint !== undefined) fields.push(["complaint", complaint]);
+
+  let doc = first;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const status = doc.status as AppointmentStatus;
+    if (isTerminal(status)) throw new ConflictError(FROZEN_MESSAGE);
+    if (doctorId !== undefined && !DOCTOR_REASSIGNABLE.includes(status)) {
+      throw new ConflictError(`The doctor cannot be reassigned while the appointment is in status ${status}`);
+    }
+
+    const current = doc.doctorId ? String(doc.doctorId) : null;
+    const reassign = doctorId !== undefined && doctorId !== current;
+    const change = setAndUnset(reassign ? [...fields, ["doctorId", doctorId]] : fields);
+    if (!change.$set && !change.$unset) return viewOf(actor, doc); // nothing differs from what is stored
+
+    if (reassign) {
+      const updated = await commitAudited({
+        model: Appointment,
+        filter: { _id: id, version: doc.version, status: { $in: [...DOCTOR_REASSIGNABLE] } },
+        update: { ...change, $inc: { version: 1 } },
+        entries: [
+          newAuditEntry({
+            entityType: "Appointment",
+            entityId: id,
+            action: "doctor.reassigned",
+            field: "doctorId",
+            from: current,
+            to: doctorId,
+            actor,
+          }),
+        ],
+      });
+      if (updated) {
+        await flushAfterWrite(id);
+        return viewOf(actor, updated.toObject() as unknown as AppointmentRecord);
+      }
+      doc = await getForActor(actor, id); // lost the compare-and-set: re-read and re-evaluate once
+      continue;
+    }
+
+    const updated = await Appointment.findOneAndUpdate(
+      { _id: id, status: { $nin: [...TERMINAL] } },
+      { ...change, $inc: { version: 1 } },
+      { returnDocument: "after", runValidators: true },
+    ).lean();
+    if (!updated) throw new ConflictError(FROZEN_MESSAGE);
+    return viewOf(actor, updated as unknown as AppointmentRecord);
+  }
+  throw new ConflictError(RETRY_MESSAGE);
+}
+
+/**
+ * `PATCH /api/appointments/:id` (TASK § 5.4 order): role-level 403 (Pet Owner) -> body already
+ * validated (400) -> scoped fetch (404, also an unassigned Veterinarian) -> action-specific 403
+ * (the Administrator writes booking fields only, the Veterinarian clinical fields only) -> reference
+ * check of a new doctor (400 `doctorId`) -> status rules and the write (409).
+ */
+export async function patch(actor: Actor, id: string, input: PatchAppointmentInput): Promise<AppointmentView> {
+  assertRoleCanAny(actor, ["appointment:update", "appointment:clinical:update"]);
+  const doc = await getForActor(actor, id);
+
+  const sent = Object.entries(input)
+    .filter(([, value]) => value !== undefined)
+    .map(([key]) => key);
+  const clinical = sent.some((key) => CLINICAL_FIELDS.includes(key));
+  if (clinical) assertActionAllowed(actor, "appointment:clinical-write");
+  if (sent.some((key) => !CLINICAL_FIELDS.includes(key))) assertActionAllowed(actor, "appointment:booking-write");
+
+  if (input.doctorId !== undefined && input.doctorId !== (doc.doctorId ? String(doc.doctorId) : null)) {
+    await assertActiveVeterinarian(input.doctorId);
+  }
+  return clinical ? patchClinical(actor, id, doc, input) : patchBooking(actor, id, doc, input);
+}
+
+export const appointmentService = { create, list, get, getForActor, patch };

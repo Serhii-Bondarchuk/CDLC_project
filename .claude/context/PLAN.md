@@ -702,7 +702,7 @@ Use `.lean()` and map `_id`/dates to strings in the serializer. `versionKey: fal
 
 ### Increment 13 — Appointment PATCH: booking fields, doctor reassignment, clinical fields
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 11, 12
 - **Estimated size:** M
 
