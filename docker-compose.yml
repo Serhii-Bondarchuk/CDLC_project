@@ -1,0 +1,13 @@
+# Real MongoDB for dev, integration tests and E2E: `npm run db:up` / `npm run db:down`.
+# No Docker? Use `npm run db:mem` (same URI, see .env.example).
+services:
+  mongo:
+    image: mongo:7
+    container_name: vetclinic-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - vetclinic-mongo-data:/data/db
+
+volumes:
+  vetclinic-mongo-data:

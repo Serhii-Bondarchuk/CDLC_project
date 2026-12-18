@@ -11,7 +11,10 @@
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "db:up": "docker compose up -d mongo",
+    "db:down": "docker compose down",
+    "db:mem": "tsx scripts/mongo-mem.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
@@ -29,6 +32,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
+    "mongodb-memory-server": "^12.0.0",
     "tsx": "^4.23.16",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.76.0",

@@ -137,7 +137,7 @@ Supersedes the old advice to "pin the tool, do not downgrade": the compiler is t
 
 ### Increment 2 — Env module, `.env.example`, local MongoDB
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 1
 - **Estimated size:** S
 

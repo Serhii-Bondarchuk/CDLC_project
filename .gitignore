@@ -8,6 +8,10 @@ next-env.d.ts
 
 # env files
 .env*
+!.env.example
+
+# uploaded attachments (ATTACHMENTS_DIR)
+/storage
 
 # playwright
 playwright-report
@@ -21,4 +25,4 @@ test-results
 npm-debug.log*
 
 # coverage
-coverage
+/coverage
