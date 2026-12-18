@@ -237,7 +237,7 @@ Next 16: dynamic route `ctx.params` is a `Promise`; `withApi` awaits it and pass
 
 ### Increment 4 — DB connection, model registry, start-up indexes, health
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 2, 3
 - **Estimated size:** M
 
