@@ -485,7 +485,7 @@ Line items snapshot `Medication.salePrice`. `purchasePrice` is returned to Veter
 
 ### Increment 9 — Owners CRUD with phone normalisation and soft delete
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 6
 - **Estimated size:** M
 

@@ -16,7 +16,7 @@ export interface TestUser {
   role: Role;
   /** Staff only. */
   employeeId?: string;
-  /** Pet Owner only. A random id until the Owner model exists (Increment 9). */
+  /** Pet Owner only. */
   ownerId?: string;
 }
 
@@ -28,6 +28,8 @@ export interface CreateUserOptions {
   /** `Employee.active` of the linked employee (staff only), default true. */
   employeeActive?: boolean;
   fullName?: string;
+  /** Pet Owner only: link the login to an existing `Owner`. Default: a random id with no `Owner` behind it. */
+  ownerId?: string;
 }
 
 let counter = 0;
@@ -51,7 +53,7 @@ export async function createUser(role: Role, options: CreateUserOptions = {}): P
     });
     employeeId = String(employee._id);
   } else {
-    ownerId = String(new mongoose.Types.ObjectId());
+    ownerId = options.ownerId ?? String(new mongoose.Types.ObjectId());
   }
 
   const user = await User.create({
