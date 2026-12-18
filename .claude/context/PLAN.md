@@ -187,7 +187,7 @@ Typed environment access and a real MongoDB for dev, integration tests and E2E (
 
 ### Increment 3 — Error model, `withApi`, validation helpers, pagination
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 1
 - **Estimated size:** M
 
