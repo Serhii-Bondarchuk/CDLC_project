@@ -644,7 +644,7 @@ BE-5 and TASK rules 2/9: the append-only `AuditLog` collection **and** the atomi
 
 ### Increment 12 — Appointment model, booking create/list/get, scoped fetch, allow-list views
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 7, 10, 11
 - **Estimated size:** M
 
