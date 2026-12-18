@@ -87,7 +87,7 @@
 
 ### Increment 1 — Tooling baseline (TypeScript pin, ESLint, Vitest)
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** none
 - **Estimated size:** M
 
