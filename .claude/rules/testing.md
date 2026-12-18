@@ -16,3 +16,14 @@ paths:
 - **Required suites:** one test per row of the § 5.4 status matrix; every state-machine edge; the exhaustive `status × status` loop; the financial-invariant operation-sequence test; audit fault-injection and interleaved-write tests; the architecture tests (transition logic only in the state machine, route inventory with an explicit auth mode); direct-API RBAC checks per resource.
 - **Coverage:** merged unit and integration coverage ≥ 80% on `src/server` and `src/shared`.
 - **Test data** that depends on the seed uses the exported seed constants, not hard-coded strings.
+
+## Stopping test servers (strict safety rule)
+
+When cleaning up after tests (`npm run db:mem`, `next start`, the E2E web server, wrapper processes), it is **forbidden** to end processes by name or by pattern. Never use `Stop-Process`, `Get-Process`, `taskkill /IM`, `pkill`, `killall`, `wmic` or a `Where-Object` / `grep` / `findstr` filter on a process name or command line that matches by pattern or regular expression (for example `mongo|node|code`, `mongo-mem|mongod`). Such a match also kills the editor, other terminals and other sessions' servers (it has happened: `old_Code.exe`, `cmd.exe`, `node.exe` and `bash.exe` were killed).
+
+Only two ways to stop a process are allowed:
+
+1. **The exact PID of a process started by the current command or run.** Capture the PID when starting it (for example `$p = Start-Process ... -PassThru`, or `$!` in bash) and stop exactly that PID, with its child tree if needed (`taskkill /PID <pid> /T /F`).
+2. **The process that listens on one specific test port**, looked up by port, not by name: `27017` (`db:mem` MongoDB) or `3105` (E2E / `next start`). Resolve the owning PID of that port (`Get-NetTCPConnection -LocalPort <port> -State Listen`, or `netstat -ano` filtered on that exact port), then stop only that PID.
+
+If no PID is known and no test port matches, leave the process running and report it; do not guess. Never stop a PID you did not start in this run unless it is the listener of one of the two ports above.

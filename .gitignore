@@ -8,6 +8,10 @@ next-env.d.ts
 
 # env files
 .env*
+!.env.example
+
+# uploaded attachments (ATTACHMENTS_DIR)
+/storage
 
 # playwright
 playwright-report
@@ -19,3 +23,9 @@ test-results
 # misc
 .DS_Store
 npm-debug.log*
+
+# coverage
+/coverage
+
+# claude worktrees
+.claude/worktrees/

@@ -6,10 +6,20 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test:e2e": "playwright test"
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "db:up": "docker compose up -d mongo",
+    "db:down": "docker compose down",
+    "db:mem": "tsx scripts/mongo-mem.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
+    "bcryptjs": "^3.0.3",
+    "jose": "^6.3.1",
     "mongoose": "^9.13.6",
     "next": "^16.5.2",
     "react": "^19.3.1",
@@ -18,9 +28,17 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
+    "@types/bcryptjs": "^2.4.6",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "typescript": "~6.0.3"
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "mongodb-memory-server": "^12.0.0",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
   }
 }

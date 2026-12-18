@@ -3,6 +3,8 @@ paths:
   - "src/server/models/**/*.ts"
   - "src/server/db/**/*.ts"
   - "src/server/seed/**/*.ts"
+  - "src/server/env.ts"
+  - "src/instrumentation.ts"
   - "scripts/**/*.ts"
 ---
 

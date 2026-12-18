@@ -11,8 +11,9 @@ Custom subagents for Claude Code. Each agent is a specialised role with its own 
 | Agent | File | Description |
 |-------|------|-------------|
 | **planner** | [`planner.md`](planner.md) | Reads `TASK.md`, researches the repository and writes the implementation plan as small ordered increments — never writes application code. Four modes: 1 initial plan, 2 forward validation, 3 escalation (re-scope), 4 plan revision from a review report |
+| **implementation** | [`implementation.md`](implementation.md) | Implements exactly one `pending` increment of `context/PLAN.md` with its tests, verifies every acceptance criterion, records the result in `PROGRESS.md` and marks the increment `completed` in both plan copies only when everything passes. Started by the command `/implement-increment N` |
 
-Handoff targets named in `planner.md` that are **not defined in this repository yet**: `implementation`, `code-review`, `test-runner`. Add them (see below) before the implementation phase.
+Handoff targets named in `planner.md` that are **not defined in this repository yet**: `code-review`, `test-runner`. Add them (see below) when needed.
 
 ---
 
@@ -24,8 +25,8 @@ Handoff targets named in `planner.md` that are **not defined in this repository 
 /plan-review (evaluator skill) ◄──────────────┘
       │  writes context/PLAN_REVIEW.md (+ mirror) with exactly one verdict
       │
-      ├─ READY                          ──► implement
-      ├─ READY WITH MINOR CHANGES       ──► implement; close the listed minor changes on the way
+      ├─ READY                          ──► /implement-increment N ──► implementation agent (one increment)
+      ├─ READY WITH MINOR CHANGES       ──► /implement-increment N; close the listed minor changes on the way
       └─ REVISE BEFORE IMPLEMENTATION   ──► /start-planning ──► planner (Mode 4) ──► /plan-review again
 
 after each implemented increment:  planner (Mode 2) validates the next increments against PROGRESS.md
