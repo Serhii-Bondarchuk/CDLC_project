@@ -390,7 +390,7 @@ Transition-edge permissions (§ 4.3) belong to the state machine (Increment 17);
 
 ### Increment 7 — Employees CRUD
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 6
 - **Estimated size:** S
 
