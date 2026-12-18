@@ -346,7 +346,7 @@ Findings of Increments 2-4 that apply here (validation of 2026-12-18): (a) `getE
 
 ### Increment 6 — RBAC policy module (role-level vs action-specific)
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 5
 - **Estimated size:** M
 
