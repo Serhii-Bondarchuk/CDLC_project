@@ -1,4 +1,6 @@
 import { Employee } from "@/server/models/employee";
+import { Medication } from "@/server/models/medication";
+import { Service } from "@/server/models/service";
 import { User } from "@/server/models/user";
 import { openConnection } from "./connect";
 
@@ -40,3 +42,5 @@ export async function bootstrapDb(): Promise<void> {
 // A model that is not registered is invisible to start-up index creation (`instrumentation.ts`).
 registerModel(Employee);
 registerModel(User);
+registerModel(Service);
+registerModel(Medication);

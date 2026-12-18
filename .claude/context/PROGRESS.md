@@ -206,3 +206,26 @@ Plan created with 33 increments (see `.claude/context/PLAN.md`, mirrored in `con
   - A specialization on an Administrator is a 400 in both the create schema (field `specialization`) and the update service (needs the stored role); the update check lives in the service, not in the shared schema, because the schema does not know the role.
   - An Administrator may deactivate their own employee (their session then answers 401); the plan does not forbid it, left as is.
   - The handlers call `assertRoleCan` and the service calls it again: the handler check guarantees 403 before 400, the service check keeps the service safe when called from elsewhere.
+
+## [2026-12-18] — Increment 8: Money utilities, Services and Medications price lists — completed
+
+- Built:
+  - `src/shared/money.ts` (+ `money.test.ts`, 36 cases): `parseMoney(str)` returns integer minor units or `null` (accepts `12`, `12.5`, `12.50`; rejects `12.345`, signs, commas, text, empty, beyond the safe-integer range); `formatMoney(minor, currency, locale = "en")` builds an exact decimal string with integer maths for `Intl.NumberFormat`; `assertMinorUnits(value, label)` (non-negative safe integer, throws `RangeError`). Two minor digits are fixed (one clinic currency, § 3).
+  - `src/shared/schemas/service.ts`, `medication.ts` (+ `catalog.test.ts`, 14 cases): strict create/update/list schemas, prices are `z.number().int().min(0)`; `SERVICE_CATEGORIES`; list filters `active`, `category` (services only), `q`, plus the shared pagination.
+  - `src/server/models/service.ts`, `medication.ts`: unique indexes `code_unique` and `sku_unique`, default `autoIndex` kept; integer/min validators mirror the Zod rules. `src/server/db/models.ts` now calls `registerModel(Service)` and `registerModel(Medication)`.
+  - `src/server/services/catalog-service.ts`: `catalogService.listServices/getService/createService/updateService/deactivateService/getActiveService` and the same for medications; `assertRoleCan` first, allow-list views, duplicate-key errors become a 409 naming the code/sku, `q` is matched literally (escaped regex, case-insensitive on name and code/sku).
+  - `src/app/api/services/route.ts`, `[id]/route.ts`, `src/app/api/medications/route.ts`, `[id]/route.ts`: thin `withApi({ auth: 'required' })` handlers, DELETE = `active:false`.
+  - `tests/integration/catalog.test.ts` (17 tests).
+- Acceptance criteria:
+  - Duplicate `code`/`sku` -> 409 `problem+json`: integration "answers 409 problem+json for a duplicate code on create and on update", "... duplicate sku ...", and "answers 409 for exactly one of two concurrent creates".
+  - Indexes exist after start-up on a never-seeded database: integration "registers Service and Medication, and bootstrapDb leaves their unique indexes in place". The test file drops `vetclinic_test` over a separate connection before the app connects, asserts both models are in `getRegisteredModels()`, runs `bootstrapDb()` and asserts the unique `code_unique` / `sku_unique` indexes. Limitation: with default `autoIndex` Mongoose also builds the indexes when the models are first used, so this test cannot tell the two paths apart; the registration assertion pins the `registerModel` requirement.
+  - Veterinarian can read, not write; Pet Owner -> 403: "lets a Veterinarian read but not write", "lets a Veterinarian read (purchasePrice included) but not write", "answers 403 to a Pet Owner on every endpoint ..." (existing, missing and malformed ids, and invalid body, all 403); 401 without session.
+  - Inactive items excluded when `active=true`: "filters by active, category and q" (services) and "excludes inactive items when active=true is requested" (medications); no hard delete: "no hard delete" (route modules export no hard-delete method) and the deactivation tests assert the document remains.
+  - Non-integer price -> 400 with per-field error: "answers 400 with per-field errors for invalid input" (services and medications); money unit tests reject `12.345`.
+- Tests (MongoDB from `npm run db:mem`, `vetclinic_test`): `npm run lint` exit 0; `npm run typecheck` exit 0; `npm test` 18 files / 363 passed (was 16 / 315); `npm run test:integration` 6 files / 75 passed (was 5 / 58); `npm run build` succeeded (routes `/api/services`, `/api/services/[id]`, `/api/medications`, `/api/medications/[id]` listed). E2E not run: the increment adds no UI and changes nothing `e2e/health.spec.ts` covers.
+- Deviations, assumptions and follow-ups:
+  - `getActiveService(id)` / `getActiveMedication(id)` take no actor and return the view or `null` for an unknown or inactive id (the plan left the contract open); Increment 16 decides the status (400/404/409) for `null`.
+  - Assumed bounds: service `durationMinutes` is an integer 1..1440; codes/SKUs trimmed, case-sensitive, max 50 characters; PATCH may change `code`/`sku` (still unique) and reactivate (`active:true`).
+  - Medication has no `category`; the `category` filter exists on services only.
+  - `escapeRegex` is a private helper in `catalog-service.ts`; Increment 25 plans its own `escapeRegex` in `search-service`, consider sharing it then.
+  - `formatMoney` passes a decimal string to `Intl.NumberFormat.format` (exact in Node, cast needed for the TypeScript lib typing).

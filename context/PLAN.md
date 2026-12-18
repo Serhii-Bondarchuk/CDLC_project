@@ -436,7 +436,7 @@ Matrix "D" = `active:false`; the planning-time BE-1 "CRUD for every entity" is r
 
 ### Increment 8 — Money utilities, Services and Medications price lists
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 6
 - **Estimated size:** M
 
