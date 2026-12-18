@@ -1,4 +1,5 @@
 import { ZodError } from "zod";
+import { requireActor, type Actor } from "@/server/auth/actor";
 import {
   AppError,
   ConflictError,
@@ -9,13 +10,14 @@ import {
 import { problem } from "./problem";
 
 /**
- * `required`: the route needs an authenticated actor (the actor loader arrives with Increment 5;
- * until then the mode only declares intent). `public`: no session needed (login, health).
+ * `required`: `withApi` authenticates the request itself (TASK § 5.4 step 1, one place) and hands
+ * the `actor` to the handler; any failure is a 401 before the handler runs. `public`: no session
+ * needed (login, logout, health).
  */
 export type AuthMode = "required" | "public";
 
-export interface WithApiOptions {
-  auth: AuthMode;
+export interface WithApiOptions<M extends AuthMode = AuthMode> {
+  auth: M;
 }
 
 type RouteParams = Record<string, string | string[] | undefined>;
@@ -25,24 +27,49 @@ export type ApiHandler<P extends RouteParams> = (
   ctx: { params: P },
 ) => Response | Promise<Response>;
 
+/** Handler of a route with `auth: 'required'`: the context also carries the authenticated actor. */
+export type AuthedApiHandler<P extends RouteParams> = (
+  req: Request,
+  ctx: { params: P; actor: Actor },
+) => Response | Promise<Response>;
+
+export type WrappedHandler<P extends RouteParams> = (
+  req: Request,
+  ctx?: { params: Promise<P> },
+) => Promise<Response>;
+
 const AUTH_MODES: readonly string[] = ["required", "public"] satisfies AuthMode[];
 
 /**
- * Wraps a Route Handler: awaits the Next.js 16 `params` promise, and turns every thrown error into
- * an `application/problem+json` response (TASK § 5.4, BE-9). The `auth` option is mandatory.
+ * Wraps a Route Handler: authenticates when `auth` is `required`, awaits the Next.js 16 `params`
+ * promise, and turns every thrown error into an `application/problem+json` response (TASK § 5.4,
+ * BE-9). The `auth` option is mandatory.
  */
 export function withApi<P extends RouteParams = Record<string, never>>(
+  handler: AuthedApiHandler<P>,
+  options: WithApiOptions<"required">,
+): WrappedHandler<P>;
+export function withApi<P extends RouteParams = Record<string, never>>(
   handler: ApiHandler<P>,
+  options: WithApiOptions<"public">,
+): WrappedHandler<P>;
+export function withApi<P extends RouteParams>(
+  handler: AuthedApiHandler<P> | ApiHandler<P>,
   options: WithApiOptions,
-): (req: Request, ctx?: { params: Promise<P> }) => Promise<Response> {
+): WrappedHandler<P> {
   if (!options || !AUTH_MODES.includes(options.auth)) {
     throw new TypeError("withApi requires an explicit auth mode: { auth: 'required' | 'public' }");
   }
 
   return async (req, ctx) => {
     try {
+      if (options.auth === "required") {
+        const actor = await requireActor(req);
+        const params = (ctx ? await ctx.params : {}) as P;
+        return await (handler as AuthedApiHandler<P>)(req, { params, actor });
+      }
       const params = (ctx ? await ctx.params : {}) as P;
-      return await handler(req, { params });
+      return await (handler as ApiHandler<P>)(req, { params });
     } catch (error) {
       return problem(toAppError(error));
     }

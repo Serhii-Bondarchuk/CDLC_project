@@ -289,7 +289,7 @@ Do not call `syncIndexes()` from production code paths (it drops indexes absent 
 
 ### Increment 5 — Employee/User models, passwords, session auth
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 4
 - **Estimated size:** M
 

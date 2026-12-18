@@ -1,3 +1,5 @@
+import { Employee } from "@/server/models/employee";
+import { User } from "@/server/models/user";
 import { openConnection } from "./connect";
 
 /** What the registry needs from a Mongoose model; every `Model` satisfies it. */
@@ -34,6 +36,7 @@ export async function bootstrapDb(): Promise<void> {
   await Promise.all(getRegisteredModels().map((model) => model.init()));
 }
 
-// Model modules are imported and registered here, one line per model, as the increments add them:
-//   import { Owner } from "@/server/models/owner";
-//   registerModel(Owner);
+// Model modules are imported and registered here, one line per model, as the increments add them.
+// A model that is not registered is invisible to start-up index creation (`instrumentation.ts`).
+registerModel(Employee);
+registerModel(User);

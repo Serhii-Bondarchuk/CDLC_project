@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { requireActor, type Actor } from "@/server/auth/actor";
 import {
   ConflictError,
   ForbiddenError,
@@ -15,12 +16,19 @@ import { objectIdSchema, parseJson, parseParams } from "./parse";
 import { PROBLEM_CONTENT_TYPE } from "./problem";
 import { withApi } from "./with-api";
 
+// The real `requireActor` needs a database; it is covered by tests/integration/auth.test.ts.
+vi.mock("@/server/auth/actor", () => ({ requireActor: vi.fn() }));
+
+const actor: Actor = { userId: "64b000000000000000000001", role: "Administrator", employeeId: "64b000000000000000000002" };
+
 const req = (url = "http://localhost/api/x", init?: RequestInit) => new Request(url, init);
 
 describe("withApi", () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
+    vi.mocked(requireActor).mockReset();
+    vi.mocked(requireActor).mockResolvedValue(actor);
     errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
   });
   afterEach(() => {
@@ -38,6 +46,43 @@ describe("withApi", () => {
     const GET = withApi<{ id: string }>((_req, { params }) => Response.json(params), { auth: "required" });
     const response = await GET(req(), { params: Promise.resolve({ id: "abc" }) });
     expect(await response.json()).toEqual({ id: "abc" });
+  });
+
+  describe("auth: 'required'", () => {
+    it("authenticates the request and hands the actor to the handler", async () => {
+      const GET = withApi((_req, ctx) => Response.json(ctx.actor), { auth: "required" });
+      const request = req();
+      const response = await GET(request);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual(actor);
+      expect(requireActor).toHaveBeenCalledExactlyOnceWith(request);
+    });
+
+    it("answers 401 problem+json and never runs the handler when authentication fails", async () => {
+      vi.mocked(requireActor).mockRejectedValue(new UnauthorizedError());
+      const handler = vi.fn(() => Response.json({}));
+      const GET = withApi(handler, { auth: "required" });
+      const response = await GET(req());
+      expect(response.status).toBe(401);
+      expect(response.headers.get("Content-Type")).toBe(PROBLEM_CONTENT_TYPE);
+      expect(handler).not.toHaveBeenCalled();
+    });
+
+    it("answers 401 for a route with params too", async () => {
+      vi.mocked(requireActor).mockRejectedValue(new UnauthorizedError());
+      const GET = withApi<{ id: string }>(() => Response.json({}), { auth: "required" });
+      const response = await GET(req(), { params: Promise.resolve({ id: "abc" }) });
+      expect(response.status).toBe(401);
+    });
+  });
+
+  describe("auth: 'public'", () => {
+    it("does not authenticate and passes no actor", async () => {
+      const GET = withApi((_req, ctx) => Response.json({ hasActor: "actor" in ctx }), { auth: "public" });
+      const response = await GET(req());
+      expect(await response.json()).toEqual({ hasActor: false });
+      expect(requireActor).not.toHaveBeenCalled();
+    });
   });
 
   it("supports async handlers", async () => {
