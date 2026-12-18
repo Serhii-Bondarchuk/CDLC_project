@@ -535,7 +535,7 @@ A Pet Owner may `GET /api/owners` and receives only the own record in `items`.
 
 ### Increment 10 — Pets CRUD, chip uniqueness, direct weight update
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 9
 - **Estimated size:** M
 

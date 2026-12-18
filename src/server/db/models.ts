@@ -1,6 +1,7 @@
 import { Employee } from "@/server/models/employee";
 import { Medication } from "@/server/models/medication";
 import { Owner } from "@/server/models/owner";
+import { Pet } from "@/server/models/pet";
 import { Service } from "@/server/models/service";
 import { User } from "@/server/models/user";
 import { openConnection } from "./connect";
@@ -46,3 +47,4 @@ registerModel(User);
 registerModel(Service);
 registerModel(Medication);
 registerModel(Owner);
+registerModel(Pet);
