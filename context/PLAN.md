@@ -587,7 +587,7 @@ Spike finding (Increment 4, mongod 8.3 via `db:mem`): the partial unique index a
 
 ### Increment 11 — AuditLog, outbox contract and audit read endpoint
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 4, 6
 - **Estimated size:** M
 

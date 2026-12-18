@@ -1,3 +1,5 @@
+import { flushAllOutboxes } from "@/server/audit/outbox";
+import { AuditLog } from "@/server/models/audit-log";
 import { Employee } from "@/server/models/employee";
 import { Medication } from "@/server/models/medication";
 import { Owner } from "@/server/models/owner";
@@ -32,12 +34,14 @@ export function getRegisteredModels(): IndexedModel[] {
 
 /**
  * Opens the connection and creates the indexes of every registered model (`Model.init()`, which
- * creates the collection and runs `createIndexes`). Safe to call repeatedly. It never calls
- * `syncIndexes()`, which would drop indexes that are not in the schema.
+ * creates the collection and runs `createIndexes`), then projects audit entries left in any outbox
+ * by a crash into `AuditLog` (start-up recovery, TASK § 4.4 rule 2). Safe to call repeatedly. It
+ * never calls `syncIndexes()`, which would drop indexes that are not in the schema.
  */
 export async function bootstrapDb(): Promise<void> {
   await openConnection();
   await Promise.all(getRegisteredModels().map((model) => model.init()));
+  await flushAllOutboxes();
 }
 
 // Model modules are imported and registered here, one line per model, as the increments add them.
@@ -48,3 +52,5 @@ registerModel(Service);
 registerModel(Medication);
 registerModel(Owner);
 registerModel(Pet);
+registerModel(AuditLog);
+// Models with an `auditOutbox` (the Appointment, Increment 12) also call `registerOutboxHost(...)`.
