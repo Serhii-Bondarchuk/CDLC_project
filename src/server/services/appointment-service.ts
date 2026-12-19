@@ -200,7 +200,7 @@ function setAndUnset(entries: [string, unknown][]): Pick<UpdateQuery<Appointment
 }
 
 /** The outbox is flushed after the write; a failure never fails an already committed request (the next flush retries it). */
-async function flushAfterWrite(id: string): Promise<void> {
+export async function flushAfterWrite(id: string): Promise<void> {
   try {
     await flushOutbox(Appointment, id);
   } catch (error) {
@@ -216,7 +216,7 @@ async function flushAfterWrite(id: string): Promise<void> {
   }
 }
 
-async function viewOf(actor: Actor, doc: AppointmentRecord): Promise<AppointmentView> {
+export async function viewOf(actor: Actor, doc: AppointmentRecord): Promise<AppointmentView> {
   const [view] = await toViews(actor, [doc]);
   return view;
 }

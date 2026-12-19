@@ -863,7 +863,7 @@ Appointments themselves are never deleted (BE-1, § 2). Known limitation to stat
 
 ### Increment 16 — Line items and server-side total calculation
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 8, 11, 12
 - **Estimated size:** M
 
