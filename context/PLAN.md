@@ -1143,7 +1143,7 @@ Facts from Increments 16-18 (Mode 2, 2026-12-19): (1) the audit entry uses `enti
 
 ### Increment 21 — Financial invariants: operation-sequence test
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 16, 18, 20
 - **Estimated size:** S
 

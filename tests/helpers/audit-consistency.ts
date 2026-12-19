@@ -40,6 +40,11 @@ interface OutboxEntry {
 /**
  * The audit trail of an appointment: its outbox entries and its `AuditLog` rows together, each entry
  * once (an entry that was projected but not yet pulled from the outbox exists in both places).
+ *
+ * Order: by `at` (millisecond resolution, so 30 fast operations can tie), then projected rows before
+ * entries still in the outbox (a flush projects the outbox front to back, so whatever is still in the
+ * outbox is newer than every projected row), then projected rows by `AuditLog._id` (it grows with
+ * insertion, and a flush inserts in outbox order) and outbox entries by their position.
  */
 export async function auditTrail(appointmentId: string): Promise<TrailEntry[]> {
   const _id = new mongoose.Types.ObjectId(appointmentId);
@@ -48,14 +53,22 @@ export async function auditTrail(appointmentId: string): Promise<TrailEntry[]> {
   } | null;
   const rows = await AuditLog.find({ entityType: "Appointment", entityId: _id }).lean();
 
-  const byId = new Map<string, TrailEntry>();
-  for (const entry of raw?.auditOutbox ?? []) {
-    byId.set(entry.entryId, { ...entry, id: entry.entryId, source: "outbox" });
-  }
+  const byId = new Map<string, { entry: TrailEntry; tieBreak: string }>();
+  (raw?.auditOutbox ?? []).forEach((entry, position) => {
+    byId.set(entry.entryId, {
+      entry: { ...entry, id: entry.entryId, source: "outbox" },
+      tieBreak: `1:${String(position).padStart(8, "0")}`,
+    });
+  });
   for (const row of rows) {
-    byId.set(row.sourceEntryId, { ...row, id: row.sourceEntryId, source: "auditLog" } as TrailEntry);
+    byId.set(row.sourceEntryId, {
+      entry: { ...row, id: row.sourceEntryId, source: "auditLog" } as TrailEntry,
+      tieBreak: `0:${String(row._id)}`, // 24 hex digits: string order is insertion order
+    });
   }
-  return [...byId.values()].sort((a, b) => a.at.getTime() - b.at.getTime());
+  return [...byId.values()]
+    .sort((a, b) => a.entry.at.getTime() - b.entry.at.getTime() || (a.tieBreak < b.tieBreak ? -1 : a.tieBreak > b.tieBreak ? 1 : 0))
+    .map(({ entry }) => entry);
 }
 
 /**
