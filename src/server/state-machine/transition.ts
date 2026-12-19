@@ -7,7 +7,7 @@ import type { AppointmentRecord, AppointmentView } from "@/server/services/appoi
 import { flushAfterWrite, getForActor, viewOf } from "@/server/services/appointment-service";
 import { STATUS, type AppointmentStatus } from "@/shared/appointment-status";
 import { evaluate, type TransitionFailure } from "./evaluate";
-import type { AppointmentSnapshot } from "./guards";
+import { snapshotOf } from "./snapshot";
 
 /**
  * BE-2: one status change = ONE `findOneAndUpdate` on `{ _id, status: from, version }` that sets the new
@@ -26,17 +26,6 @@ import type { AppointmentSnapshot } from "./guards";
  */
 
 const RETRY_MESSAGE = "The appointment was changed by someone else; reload and try again";
-
-/** What the pure state machine reads from a stored appointment. */
-export function snapshotOf(doc: AppointmentRecord): AppointmentSnapshot {
-  return {
-    status: doc.status as AppointmentStatus,
-    doctorId: doc.doctorId ? String(doc.doctorId) : null,
-    diagnosis: doc.diagnosis ?? null,
-    total: doc.total,
-    paidAmount: doc.paidAmount,
-  };
-}
 
 /** Maps an `evaluate` failure to the TASK § 5.4 status: 409 no edge / guard, 403 role, 400 reason. */
 function toError(failure: TransitionFailure): Error {

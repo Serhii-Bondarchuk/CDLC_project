@@ -469,8 +469,8 @@ describe("get (GET /api/appointments/:id) and the scoped fetch", () => {
 
 describe("DTO key sets (allow-lists per role)", () => {
   const STAFF_KEYS = [
-    "anamnesis", "balanceDue", "cancellationReason", "complaint", "createdAt", "diagnosis", "doctorId", "doctorName",
-    "examinationNotes", "id", "lineItems", "ownerId", "ownerName", "paidAmount", "petId", "petName",
+    "allowedTransitions", "anamnesis", "balanceDue", "cancellationReason", "complaint", "createdAt", "diagnosis", "doctorId", "doctorName",
+    "examinationNotes", "id", "lineItems", "ownerId", "ownerName", "paidAmount", "permissions", "petId", "petName",
     "responsibleAdminId", "responsibleAdminName", "scheduledAt", "status", "total", "updatedAt", "version", "weightKg",
   ];
   const OWNER_KEYS = ["balanceDue", "complaint", "diagnosis", "doctorName", "id", "paidAmount", "petName", "scheduledAt", "status", "total"];

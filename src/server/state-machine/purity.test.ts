@@ -15,10 +15,10 @@ describe("state-machine core purity", () => {
   const files = readdirSync(DIR).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"));
 
   it("contains the core files", () => {
-    expect(files).toEqual(expect.arrayContaining(["edges.ts", "guards.ts", "evaluate.ts"]));
+    expect(files).toEqual(expect.arrayContaining(["edges.ts", "guards.ts", "evaluate.ts", "snapshot.ts"]));
   });
 
-  it.each(["edges.ts", "guards.ts", "evaluate.ts"])("%s imports no database, model, service or Node module", (file) => {
+  it.each(["edges.ts", "guards.ts", "evaluate.ts", "snapshot.ts"])("%s imports no database, model, service or Node module", (file) => {
     for (const specifier of importsOf(file)) {
       expect(specifier, `${file} imports ${specifier}`).toMatch(/^(\.\/|@\/shared\/)/);
     }

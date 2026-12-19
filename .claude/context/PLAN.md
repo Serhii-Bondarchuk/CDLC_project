@@ -1023,7 +1023,7 @@ Facts from Increments 13-14 (Mode 2, 2026-12-19): (1) `version` is bumped by eve
 
 ### Increment 19 — Server-computed `allowedTransitions` and `permissions`, architecture test
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 13, 16, 18
 - **Estimated size:** S
 

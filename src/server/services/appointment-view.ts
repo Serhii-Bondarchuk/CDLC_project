@@ -1,11 +1,25 @@
 import type { Actor } from "@/server/auth/actor";
-import type { AppointmentStatus } from "@/shared/appointment-status";
+import { roleCan } from "@/server/auth/policy";
+import { listAllowed } from "@/server/state-machine/evaluate";
+import { blockedReasonOf, isRollback, snapshotOf } from "@/server/state-machine/snapshot";
+import {
+  CLINICAL_EDITABLE,
+  DOCTOR_REASSIGNABLE,
+  isTerminal,
+  LINE_ITEM_EDITABLE,
+  PAYABLE,
+  type AppointmentStatus,
+} from "@/shared/appointment-status";
 import { ROLES } from "@/shared/roles";
 
 /**
  * Allow-list views of an appointment, one per audience (TASK § 2, F-14). A view lists the fields it
  * exposes; the stored document is never returned. `auditOutbox` is server-only and appears in no view.
- * Increment 19 extends the staff and Pet Owner views with `allowedTransitions` and `permissions`.
+ * The staff view also carries `allowedTransitions` and `permissions`, computed here from the record and
+ * the actor alone (rule 11: the UI renders them and decides nothing). The Pet Owner view has neither.
+ *
+ * This module imports only the pure core of the state machine (`evaluate.ts`, `snapshot.ts`), never
+ * `transition.ts`: that file imports the appointment service, which imports this mapper.
  */
 
 /** What the mapper reads from a stored appointment (a `.lean()` document); extra fields are ignored. */
@@ -63,6 +77,29 @@ export interface LineItemView {
   lineTotal: number;
 }
 
+/** One action the actor is offered from the current status. Opaque to the UI: no guard name, no failure code. */
+export interface AllowedTransitionView {
+  to: AppointmentStatus;
+  /** Identifier of the edge (T1-T9, R1-R4) for display and test selectors; the UI must not branch on it. */
+  edgeId: string;
+  requiresReason: boolean;
+  /** R1-R4; a cancellation (T8, T9) is `false` here and `true` for `requiresReason`. */
+  rollback: boolean;
+  /** The data guard's message when the action is offered but would currently fail with 409, else `null`. */
+  blockedReason: string | null;
+}
+
+/** What the actor may do with this appointment right now; every flag is computed by the server. */
+export interface AppointmentPermissions {
+  canEditLineItems: boolean;
+  canEditClinical: boolean;
+  canReassignDoctor: boolean;
+  canWritePrescription: boolean;
+  canUploadAttachment: boolean;
+  canRecordPayment: boolean;
+  canRecordRefund: boolean;
+}
+
 /** Administrator and Veterinarian: every booking, financial and clinical field. */
 export interface StaffAppointmentView {
   id: string;
@@ -90,6 +127,8 @@ export interface StaffAppointmentView {
   version: number;
   createdAt: string;
   updatedAt: string;
+  allowedTransitions: AllowedTransitionView[];
+  permissions: AppointmentPermissions;
 }
 
 /** Pet Owner: the portal fields only. No clinical notes except the diagnosis, no staff ids, no `version`. */
@@ -128,7 +167,42 @@ function toLineItemView(item: LineItemRecord): LineItemView {
   return view;
 }
 
-function toStaffView(record: AppointmentRecord, names: AppointmentNames): StaffAppointmentView {
+/** The part of the actor the mapper needs: the role and, for the assignment check of a Veterinarian, the employee id. */
+export type ViewActor = Pick<Actor, "role" | "employeeId">;
+
+/** Edges out of the current status that this actor may take by role and assignment, with the guard preview. */
+function allowedTransitionsOf(actor: ViewActor, record: AppointmentRecord): AllowedTransitionView[] {
+  const snapshot = snapshotOf(record);
+  return listAllowed(snapshot, actor).map((edge) => ({
+    to: edge.to,
+    edgeId: edge.id,
+    requiresReason: edge.requiresReason,
+    rollback: isRollback(edge),
+    blockedReason: blockedReasonOf(snapshot, edge),
+  }));
+}
+
+/**
+ * Role comes from the policy matrix and the status facts from `src/shared/appointment-status.ts`; no
+ * transition rule is decided here. Visibility already limits a Veterinarian to the assigned appointments.
+ */
+function permissionsOf(actor: ViewActor, record: AppointmentRecord): AppointmentPermissions {
+  const status = record.status as AppointmentStatus;
+  const { role } = actor;
+  const clinicalWindow = CLINICAL_EDITABLE.includes(status);
+  const payable = status === PAYABLE;
+  return {
+    canEditLineItems: roleCan(role, "lineItem:update") && LINE_ITEM_EDITABLE.includes(status) && record.paidAmount === 0,
+    canEditClinical: roleCan(role, "appointment:clinical:update") && clinicalWindow,
+    canReassignDoctor: roleCan(role, "appointment:update") && DOCTOR_REASSIGNABLE.includes(status),
+    canWritePrescription: roleCan(role, "prescription:create") && clinicalWindow,
+    canUploadAttachment: roleCan(role, "attachment:create") && !isTerminal(status),
+    canRecordPayment: roleCan(role, "payment:create") && payable && balanceDue(record) > 0,
+    canRecordRefund: roleCan(role, "refund:create") && payable && record.paidAmount > 0,
+  };
+}
+
+function toStaffView(actor: ViewActor, record: AppointmentRecord, names: AppointmentNames): StaffAppointmentView {
   const view: StaffAppointmentView = {
     id: String(record._id),
     scheduledAt: record.scheduledAt.toISOString(),
@@ -143,6 +217,8 @@ function toStaffView(record: AppointmentRecord, names: AppointmentNames): StaffA
     version: record.version,
     createdAt: (record.createdAt ?? new Date(0)).toISOString(),
     updatedAt: (record.updatedAt ?? new Date(0)).toISOString(),
+    allowedTransitions: allowedTransitionsOf(actor, record),
+    permissions: permissionsOf(actor, record),
   };
   if (names.ownerName) view.ownerName = names.ownerName;
   if (record.doctorId) view.doctorId = String(record.doctorId);
@@ -175,7 +251,7 @@ function toOwnerView(record: AppointmentRecord, names: AppointmentNames): OwnerA
 }
 
 /** The view of an appointment for this actor's role. An unknown role falls back to the narrowest view. */
-export function toAppointmentView(actor: Pick<Actor, "role">, record: AppointmentRecord, names: AppointmentNames): AppointmentView {
-  if (actor.role === ROLES.ADMINISTRATOR || actor.role === ROLES.VETERINARIAN) return toStaffView(record, names);
+export function toAppointmentView(actor: ViewActor, record: AppointmentRecord, names: AppointmentNames): AppointmentView {
+  if (actor.role === ROLES.ADMINISTRATOR || actor.role === ROLES.VETERINARIAN) return toStaffView(actor, record, names);
   return toOwnerView(record, names);
 }
