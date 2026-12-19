@@ -799,7 +799,7 @@ Write the pet weight through `petService.setCurrentWeight(petId, kg)` (Increment
 
 ### Increment 15 — Soft-delete guards, cascade and historical resolution
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 9, 10, 12
 - **Estimated size:** S
 

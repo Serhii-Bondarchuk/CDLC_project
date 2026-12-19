@@ -4,8 +4,10 @@ import { assertActionAllowed, assertRoleCan, scopeFilter } from "@/server/auth/p
 import { connectDb } from "@/server/db/connect";
 import { notDeleted, softDeletePatch } from "@/server/db/soft-delete";
 import { ConflictError, NotFoundError, ValidationError } from "@/server/http/errors";
+import { Appointment } from "@/server/models/appointment";
 import { Owner } from "@/server/models/owner";
 import { Pet, type PetAttrs } from "@/server/models/pet";
+import { TERMINAL } from "@/shared/appointment-status";
 import { paginated, type Paginated } from "@/shared/pagination";
 import {
   normalizeChipNumber,
@@ -183,14 +185,27 @@ export async function update(actor: Actor, id: string, input: UpdatePetInput): P
 }
 
 /**
- * Soft delete (DB-3): sets `deletedAt` and its mirror `isDeleted` together; the document stays and the
- * chip number becomes reusable. A repeated delete is a 404. The open-appointment guard (rule 12) and the
- * cascade from an owner are added by Increment 15.
+ * Soft delete (DB-3, rule 12): sets `deletedAt` and its mirror `isDeleted` together; the document
+ * stays and the chip number becomes reusable. Order (TASK § 5.4): role-level permission (403) -> scoped
+ * existence (404, so a repeated delete stays 404) -> open-appointment guard (409: a pet with an
+ * appointment that is not `Closed`/`Cancelled` cannot be deleted) -> write. The owner's cascade
+ * lives in `owner-service.remove`.
+ *
+ * Known limitation (no transactions, DB-5): a booking racing with this delete can still insert an
+ * appointment for the pet that was just deleted; `appointmentService.create` checks the pet at booking
+ * time only. The appointment keeps resolving the pet's name (rule 12).
  */
 export async function remove(actor: Actor, id: string): Promise<void> {
   assertRoleCan(actor, "pet:delete");
   await connectDb();
+
+  if (!(await Pet.exists(visibleById(actor, id)))) throw new NotFoundError();
+  if (await Appointment.exists({ petId: id, status: { $nin: [...TERMINAL] } })) {
+    throw new ConflictError("Pet has an appointment that is not closed or cancelled");
+  }
+
   const result = await Pet.updateOne(visibleById(actor, id), softDeletePatch(new Date()));
+  // Deleted by a concurrent request between the check and the write: the same 404 as a repeated delete.
   if (result.matchedCount === 0) throw new NotFoundError();
 }
 

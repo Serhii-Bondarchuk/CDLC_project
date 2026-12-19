@@ -3,8 +3,11 @@ import type { Actor } from "@/server/auth/actor";
 import { assertRoleCan, scopeFilter } from "@/server/auth/policy";
 import { connectDb } from "@/server/db/connect";
 import { notDeleted, softDeletePatch } from "@/server/db/soft-delete";
-import { NotFoundError } from "@/server/http/errors";
+import { ConflictError, NotFoundError } from "@/server/http/errors";
+import { Appointment } from "@/server/models/appointment";
 import { Owner, type OwnerAttrs } from "@/server/models/owner";
+import { Pet } from "@/server/models/pet";
+import { TERMINAL } from "@/shared/appointment-status";
 import { normalizePhone } from "@/shared/phone";
 import { paginated, type Paginated } from "@/shared/pagination";
 import type { CreateOwnerInput, ListOwnersQuery, UpdateOwnerInput } from "@/shared/schemas/owner";
@@ -109,14 +112,34 @@ export async function update(actor: Actor, id: string, input: UpdateOwnerInput):
 }
 
 /**
- * Soft delete (DB-3): sets `deletedAt` and `isDeleted`; the document and every reference to it stay.
- * A repeated delete is a 404 like any other soft-deleted owner. The cascade to the owner's pets and
- * the open-appointment guard (rule 12) are added by Increment 15.
+ * Soft delete (DB-3, rule 12). Order (TASK § 5.4): role-level permission (403) -> scoped existence
+ * (404, so a repeated delete stays 404) -> open-appointment guard (409) -> write.
+ *
+ * The guard: an owner with an appointment that is not `Closed`/`Cancelled` cannot be deleted. Every
+ * appointment stores the `ownerId` of its pet (the owner of a pet cannot change), so one query covers
+ * all of the owner's pets.
+ *
+ * The write cascades to the owner's pets first and the owner last, with no transaction (standalone
+ * MongoDB, DB-5). Both steps are idempotent: after a failure between them the pets are deleted and the
+ * owner is not, and a retry finds no active pet to update and still deletes the owner.
+ *
+ * Known limitation (no transactions): a booking racing with a delete can insert an appointment for a
+ * pet that was just soft-deleted; `appointmentService.create` checks the pet at booking time only. The
+ * appointment keeps resolving its names (rule 12).
  */
 export async function remove(actor: Actor, id: string): Promise<void> {
   assertRoleCan(actor, "owner:delete");
   await connectDb();
-  const result = await Owner.updateOne(visibleById(actor, id), softDeletePatch(new Date()));
+
+  if (!(await Owner.exists(visibleById(actor, id)))) throw new NotFoundError();
+  if (await Appointment.exists({ ownerId: id, status: { $nin: [...TERMINAL] } })) {
+    throw new ConflictError("Owner has an appointment that is not closed or cancelled");
+  }
+
+  const now = new Date();
+  await Pet.updateMany({ $and: [{ ownerId: id }, notDeleted] }, softDeletePatch(now));
+  const result = await Owner.updateOne(visibleById(actor, id), softDeletePatch(now));
+  // Deleted by a concurrent request between the check and the write: the same 404 as a repeated delete.
   if (result.matchedCount === 0) throw new NotFoundError();
 }
 

@@ -385,3 +385,18 @@ Plan created with 33 increments (see `.claude/context/PLAN.md`, mirrored in `con
   - Booking a newer appointment, rescheduling, or cancelling the latest appointment does not recompute the pet weight (plan note; the rule runs when a weight is saved). Increment 18 (cancel) and 15 need no change for this.
   - The latest-lookup runs after the clinical write, so two concurrent weight saves on different appointments of the same pet can each decide on a slightly stale view; accepted by the plan (idempotent, self-healing).
   - The seed (Increment 27) inserts pets and appointments directly and should keep `Pet.weightKg` consistent with the latest non-cancelled appointment itself.
+
+## [2026-12-19] — Increment 15: Soft-delete guards, cascade and historical resolution — completed
+
+- Built:
+  - `src/server/services/owner-service.ts` `remove`: role-level `owner:delete` (403) -> scoped existence (404) -> guard `Appointment.exists({ ownerId, status: { $nin: TERMINAL } })` (409 "Owner has an appointment that is not closed or cancelled") -> `Pet.updateMany({ ownerId, notDeleted }, softDeletePatch(now))` then `Owner.updateOne` with the same timestamp. No transaction; both steps are idempotent, so a retry after pets-deleted/owner-not succeeds.
+  - `src/server/services/pet-service.ts` `remove`: 403 -> 404 -> guard `Appointment.exists({ petId, status: { $nin: TERMINAL } })` (409) -> write; a lost race between check and write is a 404.
+  - `tests/integration/soft-delete.test.ts` (22 tests). No change to `appointment-view.ts` / `namesFor` (Increment 12), as the plan re-scope says; the historical-resolution criterion is asserted through the real DELETE flow.
+  - No audit entry: soft delete is not an audited change in TASK § 4.4 (status, total, doctor, payment, refund), so `commitAudited` is not involved.
+- Acceptance criteria:
+  - 409 with a non-terminal appointment: `it.each` over every non-terminal status (Appointment, CheckIn, InProgress, Ready, Paid, OnHold) for pet and owner, nothing written; terminal statuses (Closed, Cancelled) allow it; sibling-pet and "after it becomes terminal" cases.
+  - Names after delete: "appointments keep showing pet and owner names once both are deleted" (GET + list after real owner DELETE, cascade) and "a single deleted pet keeps resolving ...".
+  - Retried owner delete after partial failure: "a retried owner delete after a partial failure ..." (`vi.spyOn(Owner, 'updateOne')` fault injection -> 500, pets already deleted, owner active; retry 204, no active pet; then 404).
+  - Also covered: cascade hides pets from lists/GET, keeps an earlier pet's `deletedAt`, shared timestamp, chip reusable after cascade, repeated delete 404, 404 before 409, Pet Owner/Veterinarian 403 (even for unknown ids), no session 401, other owner's open appointment does not block.
+- Tests (MongoDB from `npm run db:mem`, `vetclinic_test`): `npm run lint` exit 0; `npm run typecheck` exit 0; `npm test` 25 files / 486 passed; `npm run test:integration` 14 files / 249 passed (was 13 / 227); `npm run build` exit 0. E2E not run: no UI, route, auth, seed or E2E-setup change. `db:mem` stopped by the PID listening on 27017 (port free).
+- Deviations and follow-ups: none from the plan. The guard-then-write is not atomic (documented known limitation: a booking racing with a delete can add an appointment to a just-deleted pet). `getIncludingDeleted` of both services stays for other callers; appointment views still use `namesFor`.
