@@ -911,7 +911,7 @@ BE-3 and rules 7/9/14: add/edit/remove line items with snapshots, server-compute
 
 ### Increment 17 — State machine core: edge table, guards, pure evaluation
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 12
 - **Estimated size:** M
 
