@@ -150,6 +150,8 @@ describe("registration, indexes and the audit outbox host", () => {
     const indexes = await Appointment.collection.indexes();
     const keySets = indexes.map((index) => Object.keys(index.key).join(","));
     for (const field of ["scheduledAt", "status", "doctorId", "petId"]) expect(keySets).toContain(field);
+    expect(keySets).toContain("petId,scheduledAt");
+    expect(indexes.map((index) => index.name)).toContain("petId_scheduledAt_idx");
   });
 
   it("uses its own version and no __v, and starts a booking at version 0", async () => {

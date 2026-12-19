@@ -368,3 +368,20 @@ Plan created with 33 increments (see `.claude/context/PLAN.md`, mirrored in `con
   - The new doctor is validated (400) before the 409 status check, and only when it differs from the current doctor (re-sending the current, possibly deactivated, doctor with other booking fields is not a 400).
   - `complaint` can be cleared by `null`/blank (plan only named clearing for clinical text); `weightKg` cannot be cleared; clinical text limit 10000 characters (not in the plan). The weight -> pet sync is Increment 14; this increment only stores `weightKg` on the appointment.
   - A body mixing booking and clinical fields is 403 for both roles by construction (each role may send only its own part); the combined schema is only the parse step.
+
+## [2026-12-19] — Increment 14: Current weight rule — completed
+
+- Built:
+  - `src/server/services/current-weight-service.ts`: `latestNonCancelledAppointmentId(petId)` (`status != STATUS.CANCELLED`, sort `scheduledAt` desc then `_id` desc), `syncAfterAppointmentWeight(appointment)` (writes the pet only when the saved appointment is that latest one; returns `true` when the pet was written), exported as `currentWeightService`. The comment states the non-atomic, self-healing two writes and the rescheduling limitation.
+  - `src/server/services/appointment-service.ts`: `patchClinical` calls the sync (through a private `syncPetWeight` wrapper) after the committed clinical write, only when the body contained `weightKg`, with the stored (returned) document.
+  - `src/server/models/appointment.ts`: index `petId_scheduledAt_idx` (`{petId: 1, scheduledAt: -1}`); `petId_idx` kept.
+  - Tests: `tests/integration/current-weight.test.ts` (16 tests), index assertion added to `tests/integration/appointments.test.ts`.
+- Acceptance criteria:
+  - Older appointment does not change the pet, latest does: tests (a), (b), (c) cancelled-newer ignored, (d) later correction of an older one, (f) no `weightKg` in the body leaves the pet alone, tie-break by `_id`, other pet's appointments ignored, "does not recompute ... when rescheduled".
+  - No other code path writes `Pet.weightKg`: test "no production code outside the pet service and the current-weight service writes the pet weight" (source scan for `Pet` update calls mentioning `weightKg`; the appointment service has no `setCurrentWeight`/`Pet.update*`); (e) direct Veterinarian and Administrator pet update still works.
+- Carry-over decisions: `setCurrentWeight` returning `false` (soft-deleted or unknown pet) is a silent no-op: the clinical save answers 200, the appointment keeps its weight, the pet is unchanged (tests "no-op ... soft-deleted pet", "unknown pet"). A thrown error of the pet write (second write) is caught and logged as `current_weight_sync_failed` with the error name and appointment id only; the request stays 200 and the next weight save of the latest appointment repairs the pet (test with a rejected `setCurrentWeight`).
+- Tests (MongoDB from `npm run db:mem`, `vetclinic_test`): `npm run lint` exit 0; `npm run typecheck` exit 0; `npm test` 25 files / 486 passed; `npm run test:integration` 13 files / 227 passed (was 12 / 211); `npm run build` exit 0. E2E not run: no UI, route, auth, seed or E2E-setup change. `db:mem` stopped by the PID listening on 27017.
+- Deviations and follow-ups:
+  - Booking a newer appointment, rescheduling, or cancelling the latest appointment does not recompute the pet weight (plan note; the rule runs when a weight is saved). Increment 18 (cancel) and 15 need no change for this.
+  - The latest-lookup runs after the clinical write, so two concurrent weight saves on different appointments of the same pet can each decide on a slightly stale view; accepted by the plan (idempotent, self-healing).
+  - The seed (Increment 27) inserts pets and appointments directly and should keep `Pet.weightKg` consistent with the latest non-cancelled appointment itself.

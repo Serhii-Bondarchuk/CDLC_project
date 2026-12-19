@@ -75,6 +75,8 @@ appointmentSchema.index({ status: 1 }, { name: "status_idx" });
 appointmentSchema.index({ doctorId: 1 }, { name: "doctorId_idx" });
 appointmentSchema.index({ petId: 1 }, { name: "petId_idx" });
 appointmentSchema.index({ ownerId: 1 }, { name: "ownerId_idx" });
+// The "latest non-cancelled appointment of a pet" lookup of the current-weight rule (TASK § 3.4).
+appointmentSchema.index({ petId: 1, scheduledAt: -1 }, { name: "petId_scheduledAt_idx" });
 
 export type AppointmentAttrs = InferSchemaType<typeof appointmentSchema>;
 

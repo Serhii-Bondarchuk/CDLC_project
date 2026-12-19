@@ -30,6 +30,7 @@ import type {
   ListAppointmentsQuery,
   PatchAppointmentInput,
 } from "@/shared/schemas/appointment";
+import { syncAfterAppointmentWeight } from "./current-weight-service";
 import {
   toAppointmentView,
   type AppointmentNames,
@@ -248,7 +249,28 @@ async function patchClinical(
     await getForActor(actor, id);
     throw new ConflictError(RETRY_MESSAGE);
   }
+  if (input.weightKg !== undefined) await syncPetWeight(updated);
   return viewOf(actor, updated as unknown as AppointmentRecord);
+}
+
+/**
+ * The current-weight rule (TASK § 3.4) runs after the clinical save committed. A failure of this
+ * second, idempotent write never fails the request (the next weight save of the latest appointment
+ * repairs it); only the error name is logged.
+ */
+async function syncPetWeight(saved: { _id: unknown; petId: unknown; weightKg?: number | null }): Promise<void> {
+  try {
+    await syncAfterAppointmentWeight(saved);
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        event: "current_weight_sync_failed",
+        appointmentId: String(saved._id),
+        name: error instanceof Error ? error.name : typeof error,
+      }),
+    );
+  }
 }
 
 /**

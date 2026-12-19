@@ -753,7 +753,7 @@ Facts built by Increment 12 that this increment relies on: `getForActor(actor, i
 
 ### Increment 14 — Current weight rule
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 10, 13
 - **Estimated size:** S
 
