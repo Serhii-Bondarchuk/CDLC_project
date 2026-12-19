@@ -960,7 +960,7 @@ Do not import Mongoose here. Guard messages are shown in the UI as returned by t
 
 ### Increment 18 — Transition service, endpoint and audit atomicity
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 11, 13, 17
 - **Estimated size:** M
 
