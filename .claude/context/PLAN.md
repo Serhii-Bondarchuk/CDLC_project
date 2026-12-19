@@ -1174,7 +1174,7 @@ Prove TASK rule 14 as a whole, not per endpoint: a seeded, property-style test a
 
 **Expected outputs (interfaces / contracts)**
 
-- `assertFinancialInvariants` reusable by E2E API checks (Increment 40).
+- `assertFinancialInvariants` is integration-only (it uses vitest `expect` and Mongoose, so Playwright cannot import it); Increment 40 checks `paidAmount` through its own API requests.
 
 **Acceptance criteria**
 
