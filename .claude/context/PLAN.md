@@ -1196,7 +1196,7 @@ Facts from Increment 20 (Mode 2, 2026-12-19; details in the Overview, "Carry-ove
 
 ### Increment 22 — Prescriptions
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 8, 12
 - **Estimated size:** S
 

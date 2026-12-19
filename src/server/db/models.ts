@@ -6,6 +6,7 @@ import { Medication } from "@/server/models/medication";
 import { Owner } from "@/server/models/owner";
 import { Payment } from "@/server/models/payment";
 import { Pet } from "@/server/models/pet";
+import { Prescription } from "@/server/models/prescription";
 import { Service } from "@/server/models/service";
 import { User } from "@/server/models/user";
 import { openConnection } from "./connect";
@@ -57,4 +58,5 @@ registerModel(Pet);
 registerModel(AuditLog);
 registerModel(Appointment);
 registerModel(Payment);
+registerModel(Prescription);
 // Models with an `auditOutbox` also call `registerOutboxHost(...)` in their own module (the Appointment does).
