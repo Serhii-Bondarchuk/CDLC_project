@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STATUSES } from "@/shared/appointment-status";
-import { MAX_REASON_LENGTH, transitionSchema } from "./transition";
+import { MAX_REASON_LENGTH, requiredReasonSchema, transitionSchema } from "./transition";
 
 describe("transitionSchema", () => {
   it.each(STATUSES)("accepts the status %s as the target", (to) => {
@@ -33,5 +33,26 @@ describe("transitionSchema", () => {
     for (const extra of [{ status: "Paid" }, { version: 1 }, { total: 0 }, { paidAmount: 0 }, { from: "CheckIn" }]) {
       expect(transitionSchema.safeParse({ to: "InProgress", ...extra }).success, JSON.stringify(extra)).toBe(false);
     }
+  });
+});
+
+describe("requiredReasonSchema", () => {
+  it("trims the text and keeps it", () => {
+    expect(requiredReasonSchema.parse("  Wrong amount entered  ")).toBe("Wrong amount entered");
+  });
+
+  it("rejects an empty, blank, missing or non-text reason, unlike transitionSchema", () => {
+    for (const value of ["", "   ", "\n\t ", undefined, null, 5]) {
+      expect(requiredReasonSchema.safeParse(value).success, String(value)).toBe(false);
+    }
+  });
+
+  it("allows exactly MAX_REASON_LENGTH characters and rejects one more", () => {
+    expect(requiredReasonSchema.safeParse("x".repeat(MAX_REASON_LENGTH)).success).toBe(true);
+    expect(requiredReasonSchema.safeParse("x".repeat(MAX_REASON_LENGTH + 1)).success).toBe(false);
+  });
+
+  it("measures the limit after trimming", () => {
+    expect(requiredReasonSchema.safeParse(` ${"x".repeat(MAX_REASON_LENGTH)} `).success).toBe(true);
   });
 });

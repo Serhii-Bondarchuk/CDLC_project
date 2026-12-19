@@ -1078,7 +1078,7 @@ Move every "may the current user do X now" fact into the backend (F-16, rule 11)
 
 ### Increment 20 — Payments and refunds
 
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 11, 12, 18
 - **Estimated size:** M
 

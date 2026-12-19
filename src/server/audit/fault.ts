@@ -8,11 +8,14 @@
 /**
  * - `afterCommit`: after the audited write succeeded, before the caller can flush (crash between the steps).
  * - `project`: inside `projectEntry`, before the `AuditLog` row is written.
+ * - `payment:afterInsert`: the `pending` Payment exists, the atomic `paidAmount` apply has not run (Increment 20).
+ * - `payment:afterApply`: `paidAmount` and its outbox entry are committed, the Payment is still `pending`.
  */
-export type AuditFaultStage = "afterCommit" | "project";
+export type AuditFaultStage = "afterCommit" | "project" | "payment:afterInsert" | "payment:afterApply";
 
 export interface AuditFaultContext {
   entryId?: string;
+  paymentId?: string;
 }
 
 export type AuditFaultHook = (stage: AuditFaultStage, context: AuditFaultContext) => void | Promise<void>;
